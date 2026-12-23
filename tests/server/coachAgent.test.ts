@@ -348,7 +348,7 @@ describe("coach turn", () => {
       const shown = events.find((e) => e.type === "proposal");
       expect(shown?.type === "proposal" && shown.proposal.warnings.map((w) => w.text)).toEqual([
         expect.stringMatching(
-          /"Tempo" and "Tempo 2" are hard sessions on 2026-10-20 and 2026-10-21/
+          /"Tempo" and "Tempo 2" are demanding sessions on 2026-10-20 and 2026-10-21/
         ),
       ]);
       const result = (api.requests[1].messages as { content: Record<string, unknown>[] }[]).at(-1)!

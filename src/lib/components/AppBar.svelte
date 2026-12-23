@@ -5,17 +5,19 @@
   import { getTodayISO } from "../utils.js";
   import Logo from "./Logo.svelte";
 
-  export type PlanView = "week" | "plan" | "recovery";
+  export type PlanView = "today" | "week" | "plan" | "recovery";
 
   /**
    * The top of a plan: the brand, the race and where the athlete stands, the
    * plan's sections and the coach. On a phone the sections move to a tab bar
-   * at the bottom, with the coach as a fourth tab.
+   * at the bottom: today on its own, the week, the plan and the coach, with
+   * recovery opening from today.
    */
   interface Props {
     plan: TrainingPlan;
     view: PlanView;
-    onView: (view: PlanView) => void;
+    /** `coach` opens or closes the coach with it: on a phone it's a tab too. */
+    onView: (view: PlanView, coach?: boolean) => void;
     coachOpen: boolean;
     onToggleCoach: () => void;
     onSettings: () => void;
@@ -53,6 +55,19 @@
     { id: "plan", label: m.nav.plan },
     { id: "recovery", label: m.nav.recovery },
   ]);
+  const phoneTabs = $derived<{ id: PlanView; label: string; icon: string }[]>([
+    {
+      id: "today",
+      label: m.nav.today,
+      icon: "M12 3v2M12 19v2M5 12H3M21 12h-2M6 6l1 1M17 17l1 1M6 18l1-1M17 7l1-1M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+    },
+    { id: "week", label: m.nav.week, icon: "M4 6h16M4 12h16M4 18h10" },
+    { id: "plan", label: m.nav.plan, icon: "M5 20v-7M10 20V8M15 20V4M20 20v-9" },
+  ]);
+  const COACH_ICON = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z";
+  // Each layout shows the other's own section under its nearest tab.
+  const tab = $derived(view === "today" ? "week" : view);
+  const phoneTab = $derived(coachOpen ? "coach" : view === "recovery" ? "today" : view);
 </script>
 
 <header class="bar">
@@ -65,16 +80,14 @@
     {#each tabs as t (t.id)}
       <button
         class="tab"
-        aria-current={view === t.id ? "page" : undefined}
+        aria-current={tab === t.id ? "page" : undefined}
         onclick={() => onView(t.id)}>{t.label}</button
       >
     {/each}
   </nav>
   <div class="actions">
     <button class="btn" class:on={coachOpen} aria-pressed={coachOpen} onclick={onToggleCoach}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"
-        ><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg
-      >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={COACH_ICON} /></svg>
       {m.nav.coach}
     </button>
     <button class="btn btn-ghost btn-icon" aria-label={m.nav.settings} onclick={onSettings}>
@@ -88,19 +101,24 @@
 </header>
 
 <nav class="bottom" aria-label={m.nav.sections}>
-  {#each tabs as t (t.id)}
+  {#each phoneTabs as t (t.id)}
     <button
       class="tab"
-      aria-current={view === t.id && !coachOpen ? "page" : undefined}
-      onclick={() => {
-        if (coachOpen) onToggleCoach();
-        onView(t.id);
-      }}>{t.label}</button
+      aria-current={phoneTab === t.id ? "page" : undefined}
+      onclick={() => onView(t.id, false)}
     >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
+      {t.label}
+    </button>
   {/each}
-  <button class="tab" aria-current={coachOpen ? "page" : undefined} onclick={onToggleCoach}
-    >{m.nav.coach}</button
+  <button
+    class="tab"
+    aria-current={phoneTab === "coach" ? "page" : undefined}
+    onclick={() => !coachOpen && onToggleCoach()}
   >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d={COACH_ICON} /></svg>
+    {m.nav.coach}
+  </button>
 </nav>
 
 <style>
@@ -119,6 +137,8 @@
   }
   .home {
     display: flex;
+    align-items: center;
+    min-height: 44px;
     text-decoration: none;
   }
   .race {
@@ -208,14 +228,28 @@
       background: var(--sheet);
     }
     .bottom .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
       height: 56px;
-      padding: 0 var(--space-1);
-      border-bottom: 0;
-      border-top: 2px solid transparent;
+      padding: 0;
+      border: 0;
       font-size: 13px;
+      line-height: 16px;
     }
-    .bottom .tab[aria-current="page"] {
-      border-top-color: var(--ink);
+    .bottom svg {
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .bottom [aria-current="page"] svg {
+      color: var(--signal);
     }
   }
 </style>

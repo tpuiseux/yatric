@@ -198,10 +198,12 @@ export function secondsToPace(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-export function recalculateHrZones(lthr: number): HrZone[] {
+/** Friel's zones, from the sport's own LTHR: running's start higher than the bike's. */
+export function recalculateHrZones(lthr: number, sport: "run" | "bike"): HrZone[] {
+  const z1Top = sport === "run" ? 85 : 81;
   const percentages = [
-    { zone: 1, name: "Recovery", lowPct: 0, highPct: 81 },
-    { zone: 2, name: "Aerobic", lowPct: 81, highPct: 89 },
+    { zone: 1, name: "Recovery", lowPct: 0, highPct: z1Top },
+    { zone: 2, name: "Aerobic", lowPct: z1Top, highPct: 89 },
     { zone: 3, name: "Tempo", lowPct: 89, highPct: 94 },
     { zone: 4, name: "Threshold", lowPct: 94, highPct: 100 },
     { zone: 5, name: "VO2max", lowPct: 100, highPct: 106 },
@@ -242,11 +244,11 @@ export function recalculatePowerZones(ftp: number): PowerZone[] {
 export function recalculateRunPaceZones(thresholdPace: string): PaceZone[] {
   const tSeconds = paceToSeconds(thresholdPace);
   const zones = [
-    { zone: "E", name: "Easy (E)", factor: 1.18 },
+    { zone: "E", name: "Easy (E)", factor: 1.28 },
     { zone: "S", name: "Steady (S)", factor: 1.07 },
     { zone: "T", name: "Threshold (T)", factor: 1.0 },
-    { zone: "I", name: "VO2max (I)", factor: 0.89 },
-    { zone: "R", name: "Repetition (R)", factor: 0.82 },
+    { zone: "I", name: "VO2max (I)", factor: 0.93 },
+    { zone: "R", name: "Repetition (R)", factor: 0.88 },
   ];
   return zones.map((z) => ({
     zone: z.zone,

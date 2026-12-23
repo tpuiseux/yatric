@@ -15,7 +15,7 @@ An endurance training app with an AI coach. Tell it about your race and your run
 
 - **Today first.** The plan opens on today's session, the countdown to race day, your predicted time and how your body reads this morning (HRV and resting heart rate read together).
 - **Sessions coloured by intensity**, from easy grey to hard red, so a week shows at a glance whether easy days are easy.
-- **A coach you can talk to.** It reads your plan, your activities, your feedback and your recovery, and proposes changes you apply, or undo, in one click. Computed guardrails check every change: no new weekly high more than 10% over the last four weeks, no hard sessions back to back, no hard session after a red morning.
+- **A coach you can talk to.** It reads your plan, your activities, your feedback and your recovery, and proposes changes you apply, or undo, in one click. Computed guardrails check every change: weekly volume and long run that grow by about 10% at most, a lighter week every four or so, a real taper, no hard sessions back to back, no hard session after a red morning.
 - **Plans built online** from a short form and your Garmin history: 5K to marathon, road or trail, 3 to 30 weeks.
 - **Weekly reviews**: planned against done, missed sessions, easy runs that weren't easy, how you slept.
 - **Load and recovery**: acute:chronic workload ratio, HRV, sleep, readiness and resting heart rate, with warnings when they drift.

@@ -157,10 +157,37 @@ function scaledPace(pace: string | undefined, ratio: number): string | undefined
 }
 
 /**
- * A new goal finish time. Every run pace zone moves by as much as the goal
- * did (same rule as Settings' "Recalculate"), and sessions follow their
- * zones, so the whole plan adapts. With no previous goal, only the goal and
- * race pace are set.
+ * Steps at race pace that name no zone ("10K pace") carry their own bounds:
+ * those within 1% of the old race pace move with the goal.
+ */
+function scaleRacePaceSteps(plan: TrainingPlan, racePace: number, ratio: number): void {
+  const pace = plan.zones?.run?.pace;
+  const named = new Set((pace?.zones ?? []).flatMap((z) => [String(z.zone), z.name]));
+  for (const workout of (plan.weeks ?? []).flatMap((w) => w.days).flatMap((d) => d.workouts)) {
+    if (workout.completed || !workout.structure) continue;
+    const { warmup = [], main, cooldown = [] } = workout.structure;
+    const steps = main.flatMap((item) => ("repeats" in item ? item.steps : [item]));
+    for (const { intensity: i } of [...warmup, ...steps, ...cooldown]) {
+      if (i.unit !== "pace_zone" || !i.valueLow || !i.valueHigh) continue;
+      if (named.has(i.description?.trim() ?? "")) continue;
+      // Bounds set against an older threshold move with it (garminConnect.ts).
+      const moved =
+        i.thresholdPaceSeconds && pace?.thresholdPaceSeconds
+          ? pace.thresholdPaceSeconds / i.thresholdPaceSeconds
+          : 1;
+      const middle = ((i.valueLow + i.valueHigh) / 2) * moved;
+      if (Math.abs(middle / racePace - 1) > 0.01) continue;
+      i.valueLow = Math.round(i.valueLow * ratio);
+      i.valueHigh = Math.round(i.valueHigh * ratio);
+    }
+  }
+}
+
+/**
+ * A new goal finish time. Only race pace follows it - the race-pace zone and
+ * the steps still to run at that pace. Easy, threshold and interval paces
+ * come from current fitness, which a goal doesn't change (Settings'
+ * "Recalculate" moves those, with the threshold pace).
  */
 export function setGoalTime(plan: TrainingPlan, goalSeconds: number): TrainingPlan {
   const target = raceTarget(plan);
@@ -175,9 +202,11 @@ export function setGoalTime(plan: TrainingPlan, goalSeconds: number): TrainingPl
   const pace = plan.zones?.run?.pace;
   if (pace && target.goalSeconds) {
     const ratio = goal / target.goalSeconds;
-    pace.thresholdPace = scaledPace(pace.thresholdPace, ratio) ?? pace.thresholdPace;
-    pace.thresholdPaceSeconds = paceToSeconds(pace.thresholdPace);
+    scaleRacePaceSteps(plan, (target.goalSeconds / target.distanceMeters) * 1000, ratio);
+    const marathon = Math.abs(target.distanceMeters - 42195) < 500;
     for (const z of pace.zones ?? []) {
+      const code = String(z.zone);
+      if (code !== "RP" && code !== "AM" && !(code === "M" && marathon)) continue;
       z.pace = scaledPace(z.pace, ratio) ?? z.pace;
       z.paceSeconds = paceToSeconds(z.pace);
       z.low = scaledPace(z.low, ratio);

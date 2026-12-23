@@ -7,8 +7,8 @@ import workouts from "../reference/workouts.md?raw";
 import loadManagement from "../reference/load-management.md?raw";
 import raceDay from "../reference/race-day.md?raw";
 import type { PlanForm } from "../../planDraft.js";
-import { RACE_DISTANCES, TRI_DISTANCES } from "../../planDraft.js";
-import { raceDistances, type WeekFrame } from "./form.js";
+import { RACE_DISTANCES, TRI_DISTANCES, raceDistances } from "../../planDraft.js";
+import type { WeekFrame } from "./form.js";
 
 /**
  * Instructions for building a plan online - the coaching workflow
@@ -29,7 +29,8 @@ Then stop and wait: the athlete confirms or asks for changes. If they ask for ch
 # Step 2: the plan
 Once the athlete confirms, write every week in order with write_week, one call per week, then call finish_plan with the race strategy. Rules:
 - Respect the form: the days the athlete can train, the long-run day, runs per week, injuries, other sports, strength sessions if they want them. Use rest workouts (sport "rest") or empty days for the other days.
-- Progress sensibly from their current volume: a new weekly high stays within ~10% of the biggest of the 4 weeks before (for the first weeks, that's what they actually recorded), with a lighter week every 3-4 weeks. Build the long run gradually and keep it under half the week's running; never put hard sessions (tempo, threshold, intervals, hills, race) on consecutive days; taper into race day. write_week checks these and tells you when a week breaks one.
+- Easy, threshold and interval paces come from what the athlete can do now (recent races, their history), never from the goal. Only race pace comes from the goal.
+- Progress sensibly from their current volume: a new weekly high stays within ~10% of the biggest of the 4 weeks before (for the first weeks, that's what they actually recorded), with a lighter week (25-40% less) after 3-4 weeks. Lengthen the long run by ~10% (or 10 minutes) at most over the longest run of the 30 days before, and keep it under half the week's running (60% with three runs, 70% with two). At most 3 hard runs a week, a long run with race-pace blocks included; never two hard sessions (tempo, threshold, intervals, hills, race) on consecutive days, nor a hard session next to a long one. Taper into race day: 41-60% less volume, intensity kept. write_week checks these and tells you when a week breaks one; finish_plan refuses while a warning stands, unless you say why it's right for this athlete.
 - The race itself is a workout on race day: sport "race", type "race".
 - Durations must add up: durationMinutes is the whole session, warm-up and cool-down included; humanReadable's parts add up to it (count distance-based parts at the prescribed pace); a time-based structure adds up to it too. A week's targetHours is roughly the sum of its sessions.
 - Give every run and race a structure for the Garmin export, like the example below: intensity unit "pace_zone" with valueLow/valueHigh in seconds per km (valueLow the faster bound). When the pace is one of your pace zones, put exactly its zone code as the description ("E", "T"...): the watch then follows the zone when the athlete changes it later. Strength and rest workouts need no structure.
@@ -49,11 +50,12 @@ A snow triathlon is a run, then a bike leg (often a mountain or fat bike on snow
 
 # Formats
 zones.run (heart rate from LTHR, paces from threshold pace; low = slower bound, high = faster bound):
-{"hr": {"lthr": 176, "zones": [{"zone": 1, "name": "Recovery", "percentLow": 0, "percentHigh": 81, "hrLow": 0, "hrHigh": 142}, {"zone": 2, "name": "Aerobic", "percentLow": 81, "percentHigh": 89, "hrLow": 143, "hrHigh": 157}, ...]},
+{"hr": {"lthr": 176, "zones": [{"zone": 1, "name": "Recovery", "percentLow": 0, "percentHigh": 84, "hrLow": 0, "hrHigh": 149}, {"zone": 2, "name": "Aerobic", "percentLow": 85, "percentHigh": 89, "hrLow": 150, "hrHigh": 157}, ...]},
  "pace": {"thresholdPace": "4:17/km", "thresholdPaceSeconds": 257, "zones": [{"zone": "E", "name": "Easy (E)", "pace": "5:41/km", "paceSeconds": 341, "low": "5:55/km", "high": "5:28/km"}, {"zone": "M", "name": "Marathon (M)", ...}, {"zone": "T", ...}, {"zone": "I", ...}, {"zone": "R", ...}]}}
+Unless the race is a marathon (M is its race pace), add a zone {"zone": "RP", "name": "Race pace (RP)", ...} at the goal's pace and use "RP" as the description of race-pace steps: it is what moves when the athlete changes their goal.
 
 zones.bike and zones.swim (triathlon only; power only with an FTP):
-{"hr": {same shape as zones.run.hr}, "power": {"ftp": 230, "zones": [{"zone": 1, "name": "Recovery", "percentLow": 0, "percentHigh": 55, "wattsLow": 0, "wattsHigh": 126}, {"zone": 2, "name": "Endurance", "percentLow": 56, "percentHigh": 75, "wattsLow": 129, "wattsHigh": 172}, ...]}}
+{"hr": {same shape as zones.run.hr, with the bike's own percentages}, "power": {"ftp": 230, "zones": [{"zone": 1, "name": "Recovery", "percentLow": 0, "percentHigh": 55, "wattsLow": 0, "wattsHigh": 126}, {"zone": 2, "name": "Endurance", "percentLow": 56, "percentHigh": 75, "wattsLow": 129, "wattsHigh": 172}, ...]}}
 {"css": "1:50/100m", "cssSeconds": 110, "zones": [{"zone": 1, "name": "Recovery", "paceOffset": 18, "pace": "2:08/100m"}, {"zone": 2, "name": "Aerobic", "paceOffset": 10, "pace": "2:00/100m"}, ...]}
 
 A run workout:

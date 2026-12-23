@@ -1,11 +1,22 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { parseZones } from "../../src/lib/server/validation.js";
-import { buildZonesFromSettings, deriveSettingsFromPlan } from "../../src/lib/settings.js";
+import {
+  buildZonesFromSettings,
+  deriveSettingsFromPlan,
+  recalculateHrZones,
+} from "../../src/lib/settings.js";
 import type { TrainingPlan } from "../../src/schema/training-plan.js";
 
 const samplePlan = (): TrainingPlan =>
   JSON.parse(readFileSync(new URL("../fixtures/sample-plan.json", import.meta.url), "utf-8"));
+
+describe("recalculated HR zones", () => {
+  it("start zone 2 higher for running than for the bike", () => {
+    expect(recalculateHrZones(200, "run")[1]).toMatchObject({ low: 170, high: 178 });
+    expect(recalculateHrZones(200, "bike")[1]).toMatchObject({ low: 162, high: 178 });
+  });
+});
 
 describe("split HR zones", () => {
   it("keep their ids (5a, 5b) through the settings and back into the plan", () => {

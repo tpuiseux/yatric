@@ -9,6 +9,14 @@ declare global {
       locale: import("$lib/i18n/index.js").Locale;
       theme: import("$lib/preferences.js").Theme;
     }
+    /** What the browser's back button undoes without leaving the page. */
+    interface PageState {
+      view?: import("$lib/components/AppBar.svelte").PlanView;
+      coach?: boolean;
+      overlay?: "workout" | "activity" | "settings" | "recovery";
+      /** Step of the "Create a plan" form. */
+      step?: number;
+    }
   }
 }
 

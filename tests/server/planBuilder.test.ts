@@ -210,13 +210,56 @@ describe("plan builder", () => {
     expect(() => parsePlanForm({ ...FORM, availableDays: ["monday"] }, "2026-10-17")).toThrow(
       /two days/
     );
+    const refused = (extra: object) => () => parsePlanForm({ ...FORM, ...extra }, "2026-10-17");
+    expect(refused({ longRunDay: "monday" })).toThrow(/long run is on a day/);
+    expect(refused({ runsPerWeek: 4 })).toThrow(/4 runs per week/);
+    expect(refused({ distance: "marathon", longestRecentRunKm: 0 })).toThrow(/about 14 weeks/);
+  });
+
+  it("refuses to finish a plan with warnings until the coach fixes or explains them", async () => {
+    const { parsePlanForm } = await import("../../src/lib/server/planBuilder/form.js");
+    const { createDraft } = await import("../../src/lib/server/planBuilder/store.js");
+    const builder = await import("../../src/lib/server/planBuilder/builder.js");
+    // In the future, whatever today is: the guardrails leave past weeks alone.
+    const form = { ...FORM, startDate: "2099-11-02", raceDate: "2099-11-22" };
+    const id = createDraft(userId, parsePlanForm(form, "2099-10-17"));
+    api.replies.push(call("submit_assessment", ASSESSMENT), reply("end_turn", []));
+    builder.startAssessment(id, userId, "Test");
+    await settle(id);
+
+    const raceStrategy = { pacing: { run: {} }, nutrition: {}, taper: {} };
+    const raceDay = { sport: "race", type: "race", name: "Semi", durationMinutes: 97 };
+    api.replies.push(
+      call("write_week", week(1, "2099-11-02"), "w1"),
+      call("write_week", week(2, "2099-11-09"), "w2"),
+      call("write_week", week(3, "2099-11-16", [raceDay]), "w3"),
+      call("finish_plan", { raceStrategy }, "early"),
+      call("finish_plan", { raceStrategy, acceptedWarnings: "One short run a week as it is." }),
+      reply("end_turn", [])
+    );
+    builder.confirmAssessment(await draft(id));
+    await settle(id);
+    const answers = (api.requests.at(-1)!.messages as { content: unknown }[]).flatMap((m) =>
+      Array.isArray(m.content) ? (m.content as Record<string, unknown>[]) : []
+    );
+    expect(answers.find((a) => a.tool_use_id === "early")).toMatchObject({
+      is_error: true,
+      content: expect.stringMatching(/in the 6 days before the race, 100%/),
+    });
+    expect((await draft(id)).status).toBe("ready");
   });
 
   it("takes a triathlon, and asks its assessment for bike and swim zones", async () => {
-    const { parsePlanForm, raceDistances } =
-      await import("../../src/lib/server/planBuilder/form.js");
+    const { parsePlanForm } = await import("../../src/lib/server/planBuilder/form.js");
+    const { raceDistances } = await import("../../src/lib/planDraft.js");
     const { parseAssessment } = await import("../../src/lib/server/planBuilder/validate.js");
-    const TRI = { ...FORM, sport: "triathlon", distance: "olympic", terrain: "trail" };
+    const TRI = {
+      ...FORM,
+      sport: "triathlon",
+      distance: "olympic",
+      terrain: "trail",
+      longRideDay: "thursday",
+    };
     const form = parsePlanForm(
       { ...TRI, swimKmPerWeek: 4, bikeHoursPerWeek: 3, css: "1:50" },
       "2026-10-17"
@@ -245,7 +288,13 @@ describe("plan builder", () => {
     );
 
     // A snow triathlon: its own leg distances, bike zones but no swim.
-    const SNOW = { ...FORM, sport: "snow-triathlon", distance: "half", bikeHoursPerWeek: 3 };
+    const SNOW = {
+      ...FORM,
+      sport: "snow-triathlon",
+      distance: "half",
+      bikeHoursPerWeek: 3,
+      longRideDay: "thursday",
+    };
     const snow = parsePlanForm(
       { ...SNOW, legsKm: { run: 6, bike: 12, ski: 5 }, skiHoursPerWeek: 2 },
       "2026-10-17"

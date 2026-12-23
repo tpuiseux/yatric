@@ -6,7 +6,7 @@
 
   /**
    * The whole plan on one line: a bar per week, as tall as its planned
-   * volume, filled with what was done, the phases named underneath. A bar
+   * training (the race isn't counted, so the taper shows), filled with what was done, the phases named underneath. A bar
    * opens its week.
    */
   interface Props {
@@ -28,7 +28,7 @@
   function planned(w: TrainingWeek): number {
     return (w.days ?? [])
       .flatMap((d) => d.workouts ?? [])
-      .filter((x) => x.sport !== "rest")
+      .filter((x) => x.sport !== "rest" && x.sport !== "race")
       .reduce((sum, x) => sum + (x.durationMinutes ?? 0), 0);
   }
 
@@ -139,6 +139,7 @@
   }
   .race .bar {
     border-color: var(--race);
+    background: var(--race);
   }
   .n {
     font-size: 12px;

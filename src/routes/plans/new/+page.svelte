@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { goto, invalidateAll } from "$app/navigation";
+  import { tick, untrack } from "svelte";
+  import { goto, pushState, refreshAll } from "$app/navigation";
+  import { page } from "$app/state";
   import { base } from "$app/paths";
   import GarminConnect from "$lib/components/GarminConnect.svelte";
   import Logo from "$lib/components/Logo.svelte";
@@ -9,6 +10,7 @@
     RACE_DISTANCES,
     TRI_DISTANCES,
     WEEKDAYS,
+    weeksNeeded,
     type PlanForm,
     type Weekday,
   } from "$lib/planDraft.js";
@@ -22,6 +24,13 @@
 
   const i18n = getI18n();
   const m = $derived(i18n.m);
+  const fmt = $derived(i18n.fmt);
+
+  // The race, the week, the current form, then a look back over it all. In
+  // the browser's history: the back button goes back a step.
+  const STEPS = 4;
+  const step = $derived(page.state.step ?? 0);
+  let formEl: HTMLFormElement;
 
   let form = $state<PlanForm>({
     sport: "run",
@@ -61,8 +70,12 @@
   $effect(() => {
     const snapshot = data.garmin.snapshot;
     if (!snapshot) return;
-    const { activities: _, ...fields } = snapshot;
-    untrack(() => Object.assign(form, fields));
+    const { activities: _, runsPerWeek, ...fields } = snapshot;
+    untrack(() => {
+      Object.assign(form, fields);
+      // Past the first step, the runs per week are the athlete's own answer.
+      if (step === 0) form.runsPerWeek = Math.min(runsPerWeek, form.availableDays.length);
+    });
   });
 
   const run = $derived(form.sport === "run");
@@ -91,10 +104,53 @@
     form.availableDays = form.availableDays.includes(day)
       ? form.availableDays.filter((d) => d !== day)
       : WEEKDAYS.filter((d) => d === day || form.availableDays.includes(d));
+    // The rest of the week follows, or the server would refuse it.
+    const last = form.availableDays[form.availableDays.length - 1];
+    if (!last) return;
+    if (!form.availableDays.includes(form.longRunDay)) form.longRunDay = last;
+    if (!form.availableDays.includes(form.longRideDay)) form.longRideDay = last;
+    form.runsPerWeek = Math.max(2, Math.min(form.runsPerWeek, form.availableDays.length));
   }
 
-  async function submit(e: SubmitEvent) {
+  // Said as soon as the longest run is known: from Garmin, or once filled in.
+  const needed = $derived(weeksNeeded(form));
+  const tooSoon = $derived(
+    weeks !== null && weeks < needed && (step >= 2 || (step === 0 && !!data.garmin.snapshot))
+  );
+
+  /** The step's fields, checked by the browser, which points at the first wrong one. */
+  function stepIsValid(): boolean {
+    const fields = formEl.querySelectorAll<HTMLInputElement>(
+      `[data-step="${step}"] :is(input, select, textarea)`
+    );
+    return [...fields].every((f) => f.reportValidity());
+  }
+
+  async function next(e: SubmitEvent) {
     e.preventDefault();
+    if (!stepIsValid()) return;
+    if (step === STEPS - 1) return submit();
+    pushState("", { step: step + 1 });
+    await tick();
+    scrollTo(0, 0);
+  }
+
+  const recap = $derived<[string, string][]>([
+    [m.builder.race, `${form.raceName}, ${fmt.date(form.raceDate, "full")}`],
+    [m.builder.distance, snow ? m.builder.sports[form.sport] : m.builder.distances[form.distance]],
+    [m.builder.goalTime, form.goalTime || m.builder.goalByCoach],
+    [
+      m.builder.startDate,
+      `${fmt.date(form.startDate, "dayMonth")}, ${m.builder.weeksToRace(weeks ?? 0)}`,
+    ],
+    [m.builder.days, form.availableDays.map((d) => m.builder.dayShort[d]).join(" ")],
+    [m.builder.runsPerWeek, String(form.runsPerWeek)],
+    [m.builder.longRunDay, m.builder.dayLong[form.longRunDay]],
+    [m.builder.weeklyKm, String(form.currentWeeklyKm)],
+    [m.builder.longestRun, String(form.longestRecentRunKm)],
+  ]);
+
+  async function submit() {
     submitting = true;
     errorText = null;
     try {
@@ -123,35 +179,22 @@
 </header>
 
 <main>
-  <div class="heading">
-    <h1 class="title-l">{m.builder.title}</h1>
-    <p>{m.builder.intro}</p>
+  <div class="progress" role="img" aria-label={m.builder.stepOf(step + 1, STEPS)}>
+    {#each { length: STEPS }, i (i)}<i class:on={i <= step}></i>{/each}
   </div>
+  {#if step === 0}
+    <div class="heading">
+      <h1 class="title-l">{m.builder.title}</h1>
+      <p class="muted">{m.builder.intro}</p>
+    </div>
+  {/if}
 
   {#if !data.configured}
     <p class="notice error">{m.builder.notConfigured}</p>
   {/if}
 
-  {#if data.garmin.available || data.garmin.snapshot}
-    <section class="garmin">
-      <h2 class="title-m">{m.builder.garmin}</h2>
-      <p>
-        {#if data.garmin.snapshot}
-          {m.builder.garminFilled(data.garmin.snapshot.activities)}
-        {:else if data.garmin.connected}
-          {m.builder.garminEmpty}
-        {:else}
-          {m.builder.garminConnect}
-        {/if}
-      </p>
-      {#if data.garmin.available}
-        <GarminConnect onSynced={() => invalidateAll()} />
-      {/if}
-    </section>
-  {/if}
-
-  <form onsubmit={submit}>
-    <fieldset>
+  <form bind:this={formEl} onsubmit={next} novalidate>
+    <fieldset data-step="0" hidden={step !== 0}>
       <legend class="title-m">{m.builder.race}</legend>
       <label class="field wide">
         {m.builder.raceName}
@@ -265,7 +308,7 @@
       </label>
     </fieldset>
 
-    <fieldset>
+    <fieldset data-step="1" hidden={step !== 1}>
       <legend class="title-m">{m.builder.week}</legend>
       <label class="field">
         {m.builder.startDate}
@@ -274,7 +317,7 @@
       </label>
       <div class="field wide">
         <span>{m.builder.days}</span>
-        <div class="chips">
+        <div class="chips days">
           {#each WEEKDAYS as day (day)}
             <button
               type="button"
@@ -288,7 +331,7 @@
       <label class="field">
         {m.builder.longRunDay}
         <select class="input" bind:value={form.longRunDay}>
-          {#each WEEKDAYS as day (day)}
+          {#each form.availableDays as day (day)}
             <option value={day}>{m.builder.dayLong[day]}</option>
           {/each}
         </select>
@@ -297,7 +340,7 @@
         <label class="field">
           {m.builder.longRideDay}
           <select class="input" bind:value={form.longRideDay}>
-            {#each WEEKDAYS as day (day)}
+            {#each form.availableDays as day (day)}
               <option value={day}>{m.builder.dayLong[day]}</option>
             {/each}
           </select>
@@ -305,7 +348,14 @@
       {/if}
       <label class="field">
         {m.builder.runsPerWeek}
-        <input class="input" type="number" min="2" max="7" bind:value={form.runsPerWeek} required />
+        <input
+          class="input"
+          type="number"
+          min="2"
+          max={form.availableDays.length}
+          bind:value={form.runsPerWeek}
+          required
+        />
       </label>
       <label class="check wide">
         <input type="checkbox" bind:checked={form.strength} />
@@ -313,8 +363,25 @@
       </label>
     </fieldset>
 
-    <fieldset>
+    <fieldset data-step="2" hidden={step !== 2}>
       <legend class="title-m">{m.builder.running}</legend>
+      {#if data.garmin.available || data.garmin.snapshot}
+        <section class="garmin wide">
+          <h3 class="title-s">{m.builder.garmin}</h3>
+          <p>
+            {#if data.garmin.snapshot}
+              {m.builder.garminFilled(data.garmin.snapshot.activities)}
+            {:else if data.garmin.connected}
+              {m.builder.garminEmpty}
+            {:else}
+              {m.builder.garminConnect}
+            {/if}
+          </p>
+          {#if data.garmin.available}
+            <GarminConnect onSynced={() => refreshAll()} />
+          {/if}
+        </section>
+      {/if}
       <label class="field">
         {m.builder.weeklyKm}
         <input
@@ -397,25 +464,6 @@
           <span class="field-hint">{m.builder.cssHint}</span>
         </label>
       {/if}
-      <label class="field">
-        {m.builder.maxHr}
-        <input class="input" type="number" bind:value={form.maxHr} />
-        <span class="field-hint">{m.builder.optional}</span>
-      </label>
-      <label class="field">
-        {m.builder.restingHr}
-        <input class="input" type="number" bind:value={form.restingHr} />
-        <span class="field-hint">{m.builder.optional}</span>
-      </label>
-      <label class="field wide">
-        {m.builder.recentRaces}
-        <textarea
-          class="input"
-          bind:value={form.recentRaces}
-          rows="2"
-          placeholder={m.builder.recentRacesPlaceholder}
-        ></textarea>
-      </label>
       <label class="field wide">
         {m.builder.injuries}
         <textarea
@@ -425,28 +473,60 @@
           placeholder={m.builder.injuriesPlaceholder}
         ></textarea>
       </label>
-      <label class="field wide">
-        {m.builder.otherSports}
-        <textarea
-          class="input"
-          bind:value={form.otherSports}
-          rows="2"
-          placeholder={m.builder.otherSportsPlaceholder}
-        ></textarea>
-      </label>
-      <label class="field wide">
-        {m.builder.notes}
-        <textarea
-          class="input"
-          bind:value={form.notes}
-          rows="2"
-          placeholder={m.builder.notesPlaceholder}
-        ></textarea>
-      </label>
+      <details class="wide">
+        <summary>{m.builder.moreDetails}</summary>
+        <div class="more">
+          <label class="field">
+            {m.builder.maxHr}
+            <input class="input" type="number" bind:value={form.maxHr} />
+            <span class="field-hint">{m.builder.optional}</span>
+          </label>
+          <label class="field">
+            {m.builder.restingHr}
+            <input class="input" type="number" bind:value={form.restingHr} />
+            <span class="field-hint">{m.builder.optional}</span>
+          </label>
+          <label class="field wide">
+            {m.builder.recentRaces}
+            <textarea
+              class="input"
+              bind:value={form.recentRaces}
+              rows="2"
+              placeholder={m.builder.recentRacesPlaceholder}
+            ></textarea>
+          </label>
+          <label class="field wide">
+            {m.builder.otherSports}
+            <textarea
+              class="input"
+              bind:value={form.otherSports}
+              rows="2"
+              placeholder={m.builder.otherSportsPlaceholder}
+            ></textarea>
+          </label>
+          <label class="field wide">
+            {m.builder.notes}
+            <textarea
+              class="input"
+              bind:value={form.notes}
+              rows="2"
+              placeholder={m.builder.notesPlaceholder}
+            ></textarea>
+          </label>
+        </div>
+      </details>
     </fieldset>
 
-    <fieldset>
-      <legend class="title-m">{m.builder.preferences}</legend>
+    <fieldset data-step="3" hidden={step !== 3}>
+      <legend class="title-m">{m.builder.recap}</legend>
+      <dl class="wide">
+        {#each recap as [label, value] (label)}
+          <div>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        {/each}
+      </dl>
       <label class="field">
         {m.builder.units}
         <select class="input" bind:value={form.units}>
@@ -463,15 +543,32 @@
       </label>
     </fieldset>
 
+    {#if tooSoon}
+      <p class="notice warn" role="status">
+        {m.builder.tooSoon(fmt.number(form.longestRecentRunKm), needed)}
+      </p>
+    {/if}
     {#if errorText}<p class="notice error" role="alert">{errorText}</p>{/if}
-    <div>
-      <button
-        class="btn btn-primary btn-lg"
-        type="submit"
-        disabled={submitting || !data.configured}
-      >
-        {submitting ? m.builder.starting : m.builder.submit}
-      </button>
+    <div class="nav">
+      {#if step > 0}
+        <button class="btn btn-lg" type="button" onclick={() => history.back()}
+          >{m.builder.back}</button
+        >
+      {/if}
+      {#if step < STEPS - 1}
+        <button
+          class="btn btn-primary btn-lg"
+          type="submit"
+          disabled={step === 1 && form.availableDays.length < 2}>{m.builder.next}</button
+        >
+      {:else}
+        <button
+          class="btn btn-primary btn-lg"
+          type="submit"
+          disabled={submitting || !data.configured || tooSoon}
+          >{submitting ? m.builder.starting : m.builder.submit}</button
+        >
+      {/if}
     </div>
   </form>
 </main>
@@ -488,6 +585,8 @@
   }
   .home {
     display: flex;
+    align-items: center;
+    min-height: 44px;
     text-decoration: none;
   }
   main {
@@ -504,25 +603,70 @@
     gap: var(--space-3);
     max-width: 65ch;
   }
+  .progress {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-1);
+  }
+  .progress i {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .progress .on {
+    background: var(--signal);
+  }
   .garmin {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding-top: var(--space-6);
-    border-top: 1px solid var(--line);
+    padding-bottom: var(--space-4);
+    border-bottom: 1px solid var(--line);
   }
   form {
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
+    gap: var(--space-6);
   }
-  fieldset {
+  [hidden] {
+    display: none;
+  }
+  .more {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
-    padding: var(--space-6) 0 0;
+    padding-top: var(--space-2);
+  }
+  summary {
+    line-height: 44px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    color: var(--ink-muted);
+  }
+  dd {
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .nav {
+    display: flex;
+    gap: var(--space-2);
+  }
+  fieldset:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    min-width: 0;
     border: 0;
-    border-top: 1px solid var(--line);
   }
   legend {
     float: left;
@@ -544,10 +688,25 @@
       padding: 0 var(--space-4);
     }
     main {
-      padding: var(--space-8) var(--space-4);
+      gap: var(--space-6);
+      padding: var(--space-4) var(--space-4) var(--space-8);
     }
-    fieldset {
+    fieldset:not([hidden]),
+    .more {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .days {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--space-1);
+    }
+    .days .chip {
+      height: 48px;
+      padding: 0;
+      border-radius: var(--radius-s);
+    }
+    .nav .btn {
+      flex: 1;
     }
   }
 </style>

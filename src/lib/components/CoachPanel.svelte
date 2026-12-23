@@ -8,7 +8,7 @@
     CoachProposal,
     WorkoutSnapshot,
   } from "../coach.js";
-  import type { GuardrailNote } from "../guardrails.js";
+  import { guardrailText } from "../guardrailText.js";
   import { renderMarkdown } from "../markdown.js";
   import { getI18n } from "../i18n/index.js";
 
@@ -207,45 +207,6 @@
     return what.length ? m.coach.looked(what.join(", ")) : "";
   }
 
-  function warning(w: GuardrailNote): string {
-    const p = w.params as Record<string, string & number>;
-    switch (w.rule) {
-      case "volume_jump":
-        return m.guardrails.volume_jump({
-          week: p.week,
-          hours: fmt.duration(p.minutes),
-          pct: p.pct,
-          biggest: fmt.duration(p.biggest),
-          limit: p.limit,
-        });
-      case "monotony":
-        return m.guardrails.monotony({
-          week: p.week,
-          value: fmt.number(p.value, 1),
-          limit: p.limit,
-        });
-      case "long_run_share":
-        return m.guardrails.long_run_share({
-          week: p.week,
-          name: p.name,
-          pct: p.pct,
-          limit: p.limit,
-        });
-      case "consecutive_quality":
-        return m.guardrails.consecutive_quality({
-          a: p.a,
-          b: p.b,
-          dates:
-            p.dateA === p.dateB
-              ? m.guardrails.sameDay(fmt.date(p.dateA, "short"))
-              : m.guardrails.twoDays(fmt.date(p.dateA, "short"), fmt.date(p.dateB, "short")),
-        });
-      case "quality_after_red":
-        return m.guardrails.quality_after_red({ name: p.name, date: fmt.date(p.date, "short") });
-    }
-    return w.text;
-  }
-
   function when(w: WorkoutSnapshot): string {
     return fmt.date(w.date, "long");
   }
@@ -347,7 +308,7 @@
                 {#if p.warnings?.length}
                   <ul class="warnings" role="note">
                     {#each p.warnings as w, i (i)}
-                      <li>{warning(w)}</li>
+                      <li>{guardrailText(w, m, fmt)}</li>
                     {/each}
                   </ul>
                 {/if}
@@ -428,7 +389,7 @@
     top: 57px;
     display: flex;
     flex-direction: column;
-    height: calc(100vh - 57px);
+    height: calc(100dvh - 57px);
     border-left: 1px solid var(--line);
     background: var(--paper);
   }
@@ -615,6 +576,9 @@
     }
     .thread {
       padding: var(--space-2) var(--space-4) var(--space-4);
+    }
+    .proposal-actions .btn {
+      flex: 1;
     }
   }
 </style>

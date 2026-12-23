@@ -60,6 +60,7 @@ export const fr: Messages = {
 
   nav: {
     allPlans: "Tous les plans",
+    today: "Aujourd'hui",
     week: "Semaine",
     plan: "Plan",
     recovery: "Récupération",
@@ -89,9 +90,11 @@ export const fr: Messages = {
     heading: (date: string) => `Aujourd'hui, ${date}`,
     title: "Aujourd'hui",
     rest: "Repos",
-    restDay: "Rien de prévu aujourd'hui.",
     beforePlan: (date: string) => `Le plan commence le ${date}.`,
     afterPlan: "La course est derrière toi.",
+    tomorrow: "Demain",
+    done: "Séance faite",
+    restThen: (when: string) => `Repos aujourd'hui. ${when[0].toUpperCase()}${when.slice(1)} :`,
   },
 
   prediction: {
@@ -104,12 +107,13 @@ export const fr: Messages = {
     gapBehind: (gap: string) => `+${gap} sur l'objectif`,
     gapAhead: (gap: string) => `−${gap} sous l'objectif`,
     gapOnTarget: "Dans l'objectif",
+    goalLabel: "Objectif",
     goalShort: (time: string) => `Objectif ${time}`,
     setGoal: "Fixer un objectif",
     editGoal: "Modifier le chrono visé",
     goalInput: "Chrono visé (h:mm:ss)",
     goalInvalid: "Saisis un temps comme 3:30:00.",
-    goalAdapts: "Les allures du plan suivent l'objectif.",
+    goalAdapts: "Seule l'allure course suit l'objectif, les autres suivent ta forme.",
     faster: (gap: string, since: string) => `${gap} de mieux depuis le ${since}`,
     slower: (gap: string, since: string) => `${gap} de moins bien depuis le ${since}`,
     steady: (since: string) => `Stable depuis le ${since}`,
@@ -167,6 +171,11 @@ export const fr: Messages = {
     askCoach: "En parler au coach",
     morning: "Récup ce matin",
     status: { ok: "Bonne", warn: "À surveiller", red: "Repos conseillé", none: "Pas de données" },
+    rowTitle: {
+      ok: "Bonne récupération",
+      warn: "Récupération à surveiller",
+      red: "Repos conseillé",
+    },
     andMore: (n: number) => `et ${n} ${plural(n, "autre", "autres")}`,
     details: "Détails",
     allClear: "Rien à signaler.",
@@ -176,7 +185,6 @@ export const fr: Messages = {
 
   week: {
     title: (week: number) => `Semaine ${week}`,
-    titleWithPhase: (phase: string, week: number) => `${phase}, semaine ${week}`,
     thisWeek: "Cette semaine",
     previous: "Semaine précédente",
     next: "Semaine suivante",
@@ -201,6 +209,7 @@ export const fr: Messages = {
     },
     coachNote: "Note du coach",
     focus: "Priorité",
+    reviewTitle: "Bilan de la semaine",
     review: "Faire le bilan avec le coach",
     stats: {
       sessions: "Séances",
@@ -215,7 +224,6 @@ export const fr: Messages = {
     rest: "Repos",
     addWorkout: "Ajouter une séance",
     notInPlan: "Hors plan",
-    earlier: "Plus tôt cette semaine",
     days: "Jours de la semaine",
   },
 
@@ -237,6 +245,7 @@ export const fr: Messages = {
     done: "Séances faites",
     weekBar: (week: number, planned: string, done: string) =>
       `Semaine ${week} : ${planned} prévues, ${done} faites`,
+    barHeight: "Hauteur des barres : temps d'entraînement, course non comprise.",
     noPhases: "Ce plan n'a pas de phases.",
     prediction: "Prédiction de course",
     raceStrategy: "Jour de course",
@@ -255,8 +264,23 @@ export const fr: Messages = {
       `Semaine ${p.week} : tous les jours ont à peu près la même charge (monotonie ${p.value}, à garder sous ${p.limit}). Allège les jours faciles ou ajoute un jour de repos.`,
     long_run_share: (p: { week: number; name: string; pct: number; limit: number }) =>
       `Semaine ${p.week} : « ${p.name} » fait ${p.pct} % de la course de la semaine (à garder sous ${p.limit} %).`,
+    long_run_spike: (p: {
+      week: number;
+      name: string;
+      duration: string;
+      pct: number;
+      before: string;
+      limit: number;
+    }) =>
+      `Semaine ${p.week} : « ${p.name} » dure ${p.duration}, soit ${p.pct} % de plus que ta plus longue course des 30 jours précédents (${p.before}). Allonge-la de ${p.limit} % au plus.`,
+    no_recovery_week: (p: { week: number; count: number }) =>
+      `Semaine ${p.week} : ${p.count} semaines de suite sans semaine allégée. Réduis-en une de 25 à 40 %.`,
+    no_taper: (p: { week: number; hours: string; pct: number; biggest: string }) =>
+      `Semaine ${p.week} : ${p.hours} dans les 6 jours avant la course, soit ${p.pct} % de la plus grosse des 4 semaines précédentes (${p.biggest}). Réduis le volume de 41 à 60 %.`,
+    too_much_quality: (p: { week: number; count: number; limit: number }) =>
+      `Semaine ${p.week} : ${p.count} courses dures. Garde-en ${p.limit} au plus.`,
     consecutive_quality: (p: { a: string; b: string; dates: string }) =>
-      `« ${p.a} » et « ${p.b} » sont deux séances dures ${p.dates}. Mets un jour facile entre les deux.`,
+      `« ${p.a} » et « ${p.b} » sont deux séances exigeantes ${p.dates}. Mets un jour facile entre les deux.`,
     sameDay: (date: string) => `le même jour, le ${date}`,
     twoDays: (a: string, b: string) => `le ${a} et le ${b}`,
     quality_after_red: (p: { name: string; date: string }) =>
@@ -396,17 +420,18 @@ export const fr: Messages = {
       "Échauffement : 10 min facile\nCorps : 4 × 1 km au seuil\nRetour au calme : 10 min facile",
     moveTo: "Déplacer au",
     move: "Déplacer",
+    moveAnyway: "Déplacer quand même",
+    otherDate: "Autre date",
+    date: "Date",
+    more: "Autres actions",
     sendToWatch: "Envoyer à la montre",
     sending: "Envoi à Garmin…",
     sent: "Envoyée sur Garmin Connect.",
     sendFailed: "Garmin n'a pas pris la séance. Réessaie.",
     export: "Exporter",
     exportZwo: "Zwift (.zwo)",
-    exportZwoHint: "Pour l'entraînement Zwift en intérieur",
     exportFit: "Garmin (.fit)",
-    exportFitHint: "Pour Garmin Connect",
     exportMrc: "ERG/MRC (.mrc)",
-    exportMrcHint: "Pour TrainerRoad et autres",
     exporting: "Export…",
     downloaded: (file: string) => `${file} téléchargé`,
     exportFailed: "L'export a échoué.",
@@ -697,7 +722,7 @@ export const fr: Messages = {
     longRideDay: "Sortie longue à vélo le",
     runsPerWeek: "Séances de course à pied par semaine",
     strength: "Inclure du renforcement",
-    running: "Ta pratique",
+    running: "Ta forme actuelle",
     weeklyKm: "Km de course à pied par semaine en ce moment",
     longestRun: "Plus longue course à pied récente (km)",
     years: "Années de pratique",
@@ -717,7 +742,14 @@ export const fr: Messages = {
     otherSportsPlaceholder: "Badminton une ou deux fois par semaine",
     notes: "Autre chose",
     notesPlaceholder: "Déplacements, une course en préparation, ta façon de t'entraîner",
-    preferences: "Préférences",
+    stepOf: (n: number, of: number) => `Étape ${n} sur ${of}`,
+    next: "Continuer",
+    back: "Retour",
+    recap: "On récapitule",
+    moreDetails: "Plus de détails (facultatif)",
+    goalByCoach: "À proposer par le coach",
+    tooSoon: (km: string, weeks: number) =>
+      `Avec ${km} km de sortie longue, compte environ ${weeks} semaines pour cette distance. Choisis une course plus tard ou plus courte.`,
     units: "Unités",
     kilometres: "Kilomètres",
     miles: "Miles",

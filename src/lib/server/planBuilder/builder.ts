@@ -1,18 +1,18 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { all, get } from "../../../db/client.js";
 import type { TrainingPlan } from "../../../schema/training-plan.js";
-import type { DraftView } from "../../planDraft.js";
+import { raceDistances, type DraftView } from "../../planDraft.js";
 import { autoCompleteFromActivities, resetAutoCompletions } from "../autoComplete.js";
 import { errorMessage, getAnthropic } from "../coach/agent.js";
 import { recordUsage } from "../coach/store.js";
 import { checkRange, listActivities } from "../coach/tools.js";
-import { checkWeeks } from "../../guardrails.js";
+import { checkWeeks, type GuardrailContext } from "../../guardrails.js";
 import { guardrailContext } from "../guardrails.js";
 import { stampPaceReference } from "../coach/changes.js";
 import { importPlanForUser } from "../plans.js";
 import { ValidationError } from "../validation.js";
 import { todayLocal } from "../weekReview.js";
-import { addDays, raceDistances, weekFrames } from "./form.js";
+import { addDays, weekFrames } from "./form.js";
 import { formMessage, PLAN_BUILDER_SYSTEM_PROMPT } from "./prompt.js";
 import { appendDraftMessages, getDraft, updateDraft, type Draft } from "./store.js";
 import { parseAssessment, parseRaceStrategy, parseWeek } from "./validate.js";
@@ -114,10 +114,16 @@ const TOOL_DEFS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "finish_plan",
     description:
-      "Finish the plan once every week is written, with the race strategy: {pacing: {run: {targetPace, targetHR, notes}} (for a triathlon also swim: {target, notes} and bike: {targetPower, targetHR, notes}; for a snow triathlon bike and ski: {targetHR, notes}), nutrition: {preRace, during: {carbsPerHour, fluidPerHour, products: string[]}, notes}, taper: {startDate, volumeReduction (%), notes}, raceDay: {wakeUpTime?, preRaceMeal?, warmUp?, mentalCues?: string[]}}.",
+      "Finish the plan once every week is written. The app checks the whole plan first and refuses while a warning stands: fix the weeks, or give acceptedWarnings when one is right for this athlete. raceStrategy: {pacing: {run: {targetPace, targetHR, notes}} (for a triathlon also swim: {target, notes} and bike: {targetPower, targetHR, notes}; for a snow triathlon bike and ski: {targetHR, notes}), nutrition: {preRace, during: {carbsPerHour, fluidPerHour, products: string[]}, notes}, taper: {startDate, volumeReduction (%), notes}, raceDay: {wakeUpTime?, preRaceMeal?, warmUp?, mentalCues?: string[]}}.",
     input_schema: {
       type: "object",
-      properties: { raceStrategy: { type: "object" } },
+      properties: {
+        raceStrategy: { type: "object" },
+        acceptedWarnings: {
+          type: "string",
+          description: "Why each warning you leave standing is right for this athlete",
+        },
+      },
       required: ["raceStrategy"],
     },
   },
@@ -165,6 +171,28 @@ function nextWeek(draft: Draft): number | null {
   return null;
 }
 
+/** What the guardrails measure a draft against: recorded training, else the form. */
+function builderContext(draft: Draft): GuardrailContext {
+  const { form } = draft;
+  const pace = draft.assessment?.zones.run?.pace;
+  const easy =
+    (pace?.zones.find((z) => String(z.zone) === "E")?.paceSeconds ??
+      (pace?.thresholdPaceSeconds ?? 285) + 75) / 60;
+  return {
+    ...guardrailContext(draft.userId, form.startDate),
+    raceDate: form.raceDate,
+    baseline: {
+      // Swimming at about 2:00/100 m.
+      weeklyMinutes: Math.round(
+        form.currentWeeklyKm * easy +
+          (form.swimKmPerWeek ?? 0) * 20 +
+          ((form.bikeHoursPerWeek ?? 0) + (form.skiHoursPerWeek ?? 0)) * 60
+      ),
+      longestRunMinutes: Math.round(form.longestRecentRunKm * easy),
+    },
+  };
+}
+
 /** Runs one tool call. Returns its result text; throws ValidationError on bad input. */
 function runTool(
   draftId: number,
@@ -202,8 +230,7 @@ function runTool(
       if (!frame) throw new ValidationError(`weekNumber must be 1 to ${frames.length}`);
       const { week, notes } = parseWeek(input, frame, draft.form, draft.assessment.phases);
       const weeks = { ...draft.weeks, [week.weekNumber]: week };
-      const guard = guardrailContext(userId, frames[0].startDate);
-      for (const f of checkWeeks(Object.values(weeks), guard)) {
+      for (const f of checkWeeks(Object.values(weeks), builderContext(draft))) {
         if (f.weekNumber === week.weekNumber) notes.push(f.text);
       }
       updateDraft(draftId, { weeks });
@@ -225,6 +252,15 @@ function runTool(
       if (!raceDay?.workouts.some((w) => w.sport === "race")) {
         throw new ValidationError(
           `Race day (${draft.form.raceDate}) needs the race as a workout (sport "race").`
+        );
+      }
+      const warnings = checkWeeks(Object.values(draft.weeks), builderContext(draft));
+      if (
+        warnings.length &&
+        !(typeof input.acceptedWarnings === "string" && input.acceptedWarnings.trim())
+      ) {
+        throw new ValidationError(
+          `The plan still has warnings: ${warnings.map((f) => f.text).join("; ")}. Fix those weeks with write_week, or call finish_plan again with acceptedWarnings saying why each one is right for this athlete.`
         );
       }
       updateDraft(draftId, {

@@ -27,10 +27,8 @@ Where:
 
 ### Running TSS (rTSS)
 
-Estimated from pace and HR. Use Strava's suffer_score as a proxy:
-
-- suffer_score ≈ rTSS for most athletes
-- Compare suffer_score per hour across sessions to gauge relative intensity
+Estimated from pace and HR. Garmin's training load (trainingLoad) is not on the TSS scale: compare it
+only with the athlete's own earlier sessions, per hour, to gauge relative intensity.
 
 ### Swim TSS (sTSS)
 
@@ -99,8 +97,8 @@ TSB = CTL - ATL
 | Base (late)   | 75-85%        | Volume + introducing intensity         |
 | Build         | 90-100%       | Peak volume, race-specific work        |
 | Peak          | 85-95%        | Maintaining fitness, sharpening        |
-| Taper         | 40-60%        | Reducing volume, maintaining intensity |
-| Recovery week | 50-60%        | Every 3-4 weeks                        |
+| Taper         | 40-59%        | Reducing volume, maintaining intensity |
+| Recovery week | 60-75%        | Every 3-4 weeks                        |
 
 ---
 
@@ -151,5 +149,5 @@ Every 3-4 weeks:
 | 6   | Light session, re-assess readiness              |
 | 7   | If feeling good, ease back into normal training |
 
-**Volume reduction:** 40-50% of normal week
+**Volume reduction:** 25-40% below the weeks before it
 **Intensity reduction:** No Zone 4+ work

@@ -12,7 +12,7 @@ priority for vertical gain and time-on-feet over distance. See `workouts.md` for
 trail-specific adaptations.
 
 **Zone system note:** the letter codes below (E, LR, S, T, I, R, RP) are one of three overlapping
-ways this skill describes intensity. See the "Reconciling the Zone Systems" table in `zones.md`
+ways this reference describes intensity. See the "Reconciling the Zone Systems" table in `zones.md`
 for how they map onto the Friel HR zones and Daniels/VDOT pace zones used elsewhere.
 
 ---
@@ -21,7 +21,7 @@ for how they map onto the Friel HR zones and Daniels/VDOT pace zones used elsewh
 
 | Zone | Name                       | RPE                                          | Purpose                                                                                            |
 | ---- | -------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| E    | Easy / Recovery            | 2-4/10, conversational                       | Aerobic development, recovery, bulk of volume (80-90% of weekly load)                              |
+| E    | Easy / Recovery            | 2-4/10, conversational                       | Aerobic development, recovery, bulk of volume (75-80% of weekly load)                              |
 | LR   | Long Run                   | mostly E, sometimes with controlled segments | Durability, glycogen management; key specificity lever for HM/Marathon                             |
 | S    | Steady / Aerobic Endurance | 4-5/10, controlled                           | Aerobic strength; use carefully with newer athletes (common error: "moderately hard all the time") |
 | T    | Threshold / Tempo          | 6-7/10, short phrases only                   | Raise sustainable speed. Formats: continuous tempo 20-40min, cruise intervals 4-8x5min             |
@@ -29,11 +29,8 @@ for how they map onto the Friel HR zones and Daniels/VDOT pace zones used elsewh
 | R    | Repetition / Speed         | fast, crisp, generous recovery               | Neuromuscular power, economy. Formats: 100-400m, hill sprints, strides                             |
 | RP   | Race Pace                  | goal-specific                                | Pacing rehearsal, mental familiarity                                                               |
 
-Calculate paces for a given goal time with:
-
-```bash
-python3 scripts/calculate_paces.py --distance 42.195 --time 3:30:00 --per-km
-```
+E, T, I and R come from the athlete's current fitness (a recent race or test), never from the goal
+time. Only RP comes from the goal.
 
 ## Weekly Architecture (Microcycle)
 
@@ -72,5 +69,5 @@ Threshold remains present but less frequent than for 10K/HM.
 1. Too much "gray zone" moderate running — enforce truly easy easy days.
 2. Every long run becomes a test — alternate easy-long with quality-long; respect deload weeks.
 3. Workouts don't match event demands — increase specificity as race approaches.
-4. Intensity stacked without recovery — separate hard days, include deloads (~15-30% volume cut).
+4. Intensity stacked without recovery — separate hard days, include deloads (25-40% volume cut).
 5. Taper too big or not real — reduce volume, maintain frequency and short intensity touches.

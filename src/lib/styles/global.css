@@ -497,6 +497,21 @@ textarea.input {
   textarea {
     font-size: 16px !important;
   }
+
+  /* Fingers need 44px. */
+  .btn,
+  .btn-sm,
+  .chip {
+    height: 44px;
+  }
+  .btn-lg,
+  .input {
+    height: 48px;
+  }
+  .btn-icon,
+  .btn-icon.btn-sm {
+    width: 44px;
+  }
 }
 
 button,
