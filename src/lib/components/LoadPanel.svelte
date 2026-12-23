@@ -10,11 +10,13 @@
   interface Props {
     load: LoadSeries;
     planStartDate: string;
+    /** Off inside a sheet, which has its own title. */
+    heading?: boolean;
     /** Shown under the title: what this morning's data says. */
     children?: Snippet;
   }
 
-  let { load, planStartDate, children }: Props = $props();
+  let { load, planStartDate, heading = true, children }: Props = $props();
 
   const i18n = getI18n();
   const m = $derived(i18n.m);
@@ -291,7 +293,7 @@
 </script>
 
 <section class="load-panel" aria-label={m.recovery.title}>
-  <h2 class="title-m">{m.recovery.title}</h2>
+  {#if heading}<h2 class="title-m">{m.recovery.title}</h2>{/if}
   {@render children?.()}
   {#if tiles.length > 0}
     <div class="tiles">

@@ -16,8 +16,8 @@
 
   /**
    * One week of the plan: its phase and volume, how it's going against the
-   * plan, and the sessions day by day - seven columns on a wide screen, a
-   * list from today on a phone. Sessions drag from one day to another.
+   * plan, and the sessions day by day - seven columns on a wide screen, seven
+   * lines on a phone with the review folded under them. Sessions drag from one day to another.
    */
   interface Props {
     plan: TrainingPlan;
@@ -104,21 +104,13 @@
   }
 
   let noteOpen = $state(false);
+  // Phones only: a wide screen always shows the review.
+  let reviewOpen = $state(false);
 
   function flagText(f: ReviewFlag): string {
     if (f.code === "acwr") return m.week.flags.acwr(fmt.number(f.n, 1));
     return (m.week.flags[f.code] as (n: number) => string)(f.n);
   }
-
-  /** Days in the order a phone shows them: today on, then the earlier ones. */
-  const agenda = $derived.by(() => {
-    const days = week?.days ?? [];
-    if (week?.weekNumber !== current) return { ahead: days, earlier: [] };
-    return {
-      ahead: days.filter((d) => d.date >= today),
-      earlier: days.filter((d) => d.date < today),
-    };
-  });
 </script>
 
 {#snippet day(d: TrainingDay, list: boolean)}
@@ -140,13 +132,11 @@
     aria-label={fmt.date(d.date, "long")}
   >
     <div class="head">
-      <span><b>{fmt.date(d.date, "weekday")}</b> {Number(d.date.slice(8))}</span>
-      {#if isToday}<span class="today-label">{m.week.today}</span>{/if}
-      {#if list}
-        <button class="add-head" onclick={() => onAddWorkout(d)} aria-label={m.week.addWorkout}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-        </button>
-      {/if}
+      <span
+        ><b>{fmt.date(d.date, "weekday")}</b>{" "}<span class="n">{Number(d.date.slice(8))}</span
+        ></span
+      >
+      {#if isToday && !list}<span class="today-label">{m.week.today}</span>{/if}
     </div>
     <div class="sessions">
       {#each visibleWorkouts(d.workouts ?? []) as workout (workout.id)}
@@ -159,6 +149,7 @@
             !workout.completed &&
             !recorded.byWorkout[workout.id]?.length}
           {settings}
+          compact={list}
           onClick={() => onWorkoutClick(workout, d)}
         />
       {:else}
@@ -172,14 +163,11 @@
           <span class="micro">{m.session.summary(p.distance, p.time, p.heartrate)}</span>
         </button>
       {/each}
-      <button
-        class="add"
-        class:hidden={list}
-        onclick={() => onAddWorkout(d)}
-        aria-label={m.week.addWorkout}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-      </button>
+      {#if !list}
+        <button class="add" onclick={() => onAddWorkout(d)} aria-label={m.week.addWorkout}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -198,12 +186,13 @@
         </button>
         <div class="titles">
           <h2 class="title-m">
-            {phaseName
-              ? m.week.titleWithPhase(phaseName, week.weekNumber)
-              : m.week.title(week.weekNumber)}
+            {phaseName || m.week.title(week.weekNumber)}
           </h2>
           <span class="small muted"
-            >{fmt.date(week.startDate, "short")} – {fmt.date(week.endDate, "short")}</span
+            >{m.bib.weekOf(week.weekNumber, weeks.length)}, {fmt.date(week.startDate, "short")} – {fmt.date(
+              week.endDate,
+              "short"
+            )}</span
           >
           {#if week.focus}<span class="small muted focus">{week.focus}</span>{/if}
         </div>
@@ -216,7 +205,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
         </button>
         {#if current !== null && selected !== current}
-          <button class="btn btn-sm" onclick={() => select(current)}>{m.week.backToThis}</button>
+          <button class="btn btn-sm back" onclick={() => select(current)}
+            >{m.week.backToThis}</button
+          >
         {/if}
       </div>
       <div class="volume">
@@ -228,10 +219,25 @@
           <span class="small muted">{m.week.planned}</span>
         {/if}
       </div>
+      <div class="progress" aria-hidden="true">
+        <span
+          style:width="{review?.minutes.planned
+            ? Math.min(100, (review.minutes.actual / review.minutes.planned) * 100)
+            : 0}%"
+        ></span>
+      </div>
     </header>
 
     {#if review}
-      <div class="review">
+      <button
+        class="review-toggle"
+        aria-expanded={reviewOpen}
+        onclick={() => (reviewOpen = !reviewOpen)}
+        >{m.week.reviewTitle}<svg viewBox="0 0 24 24" aria-hidden="true"
+          ><path d={reviewOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} /></svg
+        ></button
+      >
+      <div class="review" class:open={reviewOpen}>
         <dl class="stats">
           <div>
             <dt>{m.week.stats.sessions}</dt>
@@ -323,17 +329,20 @@
         role="group"
         aria-label={m.week.days}
       >
-        {#each agenda.ahead as d (d.date)}
+        {#each week.days ?? [] as d (d.date)}
           {@render day(d, true)}
         {/each}
-        {#if agenda.earlier.length}
-          <div class="small muted earlier">{m.week.earlier}</div>
-          {#each agenda.earlier as d (d.date)}
-            {@render day(d, true)}
-          {/each}
-        {/if}
       </div>
     {/key}
+    <div class="phone-foot">
+      <button
+        class="btn"
+        onclick={() =>
+          onAddWorkout((week.days ?? []).find((d) => d.date === today) ?? week.days[0])}
+        >{m.week.addWorkout}</button
+      >
+      {#if week.focus}<p class="small muted">{week.focus}</p>{/if}
+    </div>
   </section>
 {/if}
 
@@ -458,7 +467,10 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--space-2);
   }
-  .agenda {
+  .agenda,
+  .progress,
+  .review-toggle,
+  .phone-foot {
     display: none;
   }
   .day {
@@ -560,56 +572,138 @@
     }
   }
   @media (max-width: 900px) {
-    .grid {
+    .week {
+      gap: var(--space-2);
+    }
+    .grid,
+    .focus {
       display: none;
     }
+    header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: var(--space-2);
+    }
+    .nav {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+      margin: 0 calc(-1 * var(--space-3));
+    }
+    .titles {
+      text-align: center;
+    }
+    .back {
+      grid-column: 1 / -1;
+      justify-self: center;
+    }
+    .progress {
+      display: block;
+      height: 6px;
+      border-radius: 3px;
+      background: var(--line);
+      overflow: hidden;
+    }
+    .progress span {
+      display: block;
+      height: 100%;
+      background: var(--signal);
+    }
+
     .agenda {
       display: flex;
       flex-direction: column;
+      gap: 6px;
     }
     .day.list {
       display: grid;
-      grid-template-columns: 64px minmax(0, 1fr);
-      gap: var(--space-3);
-      padding: var(--space-2) 0;
-      border-top-width: 1px;
+      grid-template-columns: 40px minmax(0, 1fr);
+      align-items: center;
+      padding: 0;
+      border: 0;
     }
     .day.list .head {
       flex-direction: column;
+      justify-content: center;
       align-items: flex-start;
+      gap: 0;
+    }
+    .day.list .head b {
+      font-weight: 500;
+      color: inherit;
+    }
+    .day.list .head span {
+      display: flex;
+      flex-direction: column;
+    }
+    .day.list .n {
+      font-size: 18px;
+      line-height: 20px;
+      font-weight: 680;
+      color: var(--ink);
+    }
+    .day.list.today .n {
+      color: var(--signal);
     }
     .day.list .sessions {
+      flex-flow: row wrap;
+      gap: var(--space-1);
       min-height: 0;
     }
-    .day.list .head {
-      justify-content: flex-start;
-      gap: 2px;
+    .day.list .empty,
+    .day.list .unplanned {
+      flex: 1 1 130px;
+      min-height: 52px;
+      justify-content: center;
     }
-    .add.hidden {
-      display: none;
-    }
-    .add-head {
+    .day.list .empty {
       display: flex;
       align-items: center;
-      justify-content: center;
-      width: 32px;
-      height: 32px;
-      margin-left: -8px;
+      justify-content: flex-start;
+      font-size: 15px;
+    }
+
+    /* After the days, folded. */
+    .review-toggle {
+      order: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      margin-top: var(--space-2);
+      padding: 0;
       border: 0;
-      border-radius: var(--radius-s);
+      border-top: 1px solid var(--line);
       background: none;
-      color: var(--ink-muted);
+      font: inherit;
+      font-weight: 640;
     }
-    .add-head svg {
-      width: 18px;
-      height: 18px;
+    .review-toggle svg {
+      width: 20px;
+      height: 20px;
       fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
+      stroke: var(--ink-muted);
+      stroke-width: 1.75;
       stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .earlier {
-      padding: var(--space-4) 0 var(--space-2);
+    .review {
+      order: 1;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .review:not(.open) {
+      display: none;
+    }
+    .review-actions,
+    .review-actions .btn:last-child {
+      flex: 1;
+    }
+    .phone-foot {
+      order: 2;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      padding-top: var(--space-2);
     }
   }
 </style>

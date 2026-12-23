@@ -8,16 +8,23 @@
  * flagged most weeks of sound plans here, so two are changed: volume is
  * compared with the biggest of the 4 weeks before rather than their mean
  * (coming back from a recovery week isn't a jump), and the long-run share
- * limit is 50% (four-run marathon weeks sit around 45%). All are rules of
- * thumb, not published limits.
+ * limit is 50% (four-run marathon weeks sit around 45%). Those are rules of
+ * thumb. Two have studies behind them: a run over 10% longer than the longest
+ * of the 30 days before (Schuster Brandt Frandsen et al., BJSM 2025) and the
+ * taper's 41-60% cut (Bosquet et al. 2007, Wang et al. 2023).
  */
 
 import type { TrainingWeek, Workout } from "../schema/training-plan.js";
+import { longRunFastZone } from "./intensity.js";
 
 export type GuardrailRule =
   | "volume_jump"
   | "monotony"
   | "long_run_share"
+  | "long_run_spike"
+  | "no_recovery_week"
+  | "no_taper"
+  | "too_much_quality"
   | "consecutive_quality"
   | "quality_after_red";
 
@@ -44,6 +51,12 @@ export interface GuardrailContext {
   /** Minutes recorded each day (all sports), or null when the athlete has no
    * recorded activities - the plan's own weeks are the reference then. */
   actualDailyMinutes: Record<string, number> | null;
+  /** Longest run recorded each day, in minutes. */
+  actualLongestRun?: Record<string, number>;
+  /** What the athlete says they do now, for when nothing recorded says it. */
+  baseline?: { weeklyMinutes: number; longestRunMinutes: number };
+  /** The day the plan builds to: the one race that needs a taper. */
+  raceDate?: string;
   /** Days whose morning read red (lib/load.ts redDays). */
   redDays: string[];
 }
@@ -53,9 +66,18 @@ export const LIMITS = {
   volumeJumpPct: 10,
   /** Foster's monotony: mean daily load over its standard deviation. */
   monotony: 2,
+  /** With four runs or more; fewer make the long run a bigger share by construction. */
   longRunSharePct: 50,
-  /** Below this many runs, the long run is a big share by construction. */
-  longRunMinRuns: 4,
+  longRunSharePctFewRuns: { 2: 70, 3: 60 } as Record<number, number>,
+  /** A run against the longest of the 30 days before: past both. */
+  longRunSpikePct: 10,
+  longRunSpikeMinutes: 10,
+  /** Weeks in a row without a lighter one, and what makes a week lighter. */
+  loadingWeeks: 4,
+  lighterWeekRatio: 0.8,
+  /** The 6 days before the race, against the biggest of the 4 weeks before. */
+  taperPct: 65,
+  hardRunsPerWeek: 3,
 };
 
 /** Sessions that count as hard. */
@@ -98,7 +120,7 @@ function sessions(week: TrainingWeek): { date: string; workout: Workout }[] {
 }
 
 function isHard(w: Workout): boolean {
-  return HARD_TYPES.includes(w.type) || w.sport === "race";
+  return HARD_TYPES.includes(w.type) || w.sport === "race" || longRunFastZone(w) !== null;
 }
 
 /** Planned training time in the week, the race itself left out. */
@@ -136,7 +158,7 @@ function volumeJump(
   const reference = [1, 2, 3, 4]
     .map((k) => weekVolume(addDays(week.startDate, -7 * k), weeks, ctx))
     .filter((v): v is number => v !== null);
-  const biggest = Math.max(0, ...reference);
+  const biggest = Math.max(0, ...reference) || (ctx.baseline?.weeklyMinutes ?? 0);
   const planned = plannedMinutes(week);
   if (!biggest) return null;
   const pct = (planned / biggest - 1) * 100;
@@ -186,11 +208,12 @@ function longRunShare(week: TrainingWeek): GuardrailFinding | null {
   const runs = sessions(week)
     .map(({ workout }) => workout)
     .filter((w) => w.sport === "run" && w.durationMinutes);
-  if (runs.length < LIMITS.longRunMinRuns) return null;
+  if (runs.length < 2) return null;
+  const limit = LIMITS.longRunSharePctFewRuns[runs.length] ?? LIMITS.longRunSharePct;
   const total = runs.reduce((sum, w) => sum + w.durationMinutes!, 0);
   const longest = runs.reduce((a, b) => (b.durationMinutes! > a.durationMinutes! ? b : a));
   const pct = (longest.durationMinutes! / total) * 100;
-  if (pct <= LIMITS.longRunSharePct) return null;
+  if (pct <= limit) return null;
   return {
     rule: "long_run_share",
     severity: "warn",
@@ -201,9 +224,135 @@ function longRunShare(week: TrainingWeek): GuardrailFinding | null {
       week: week.weekNumber,
       name: longest.name,
       pct: Math.round(pct),
-      limit: LIMITS.longRunSharePct,
+      limit,
     },
-    text: `Week ${week.weekNumber}: "${longest.name}" is ${Math.round(pct)}% of the week's running (keep it under ${LIMITS.longRunSharePct}%) - the rest of the week doesn't support it`,
+    text: `Week ${week.weekNumber}: "${longest.name}" is ${Math.round(pct)}% of the week's running (keep it under ${limit}%) - the rest of the week doesn't support it`,
+  };
+}
+
+/** The week's longest run against the longest of the 30 days before it. */
+function longRunSpike(
+  week: TrainingWeek,
+  weeks: Map<string, TrainingWeek>,
+  ctx: GuardrailContext
+): GuardrailFinding | null {
+  const runs = (list: TrainingWeek[]) =>
+    list.flatMap(sessions).filter(({ workout }) => workout.sport === "run");
+  const longest = runs([week]).reduce<{ date: string; workout: Workout } | null>(
+    (a, b) => ((b.workout.durationMinutes ?? 0) > (a?.workout.durationMinutes ?? 0) ? b : a),
+    null
+  );
+  if (!longest || longest.date < ctx.today) return null;
+  const minutes = longest.workout.durationMinutes!;
+  const from = addDays(longest.date, -30);
+
+  const recorded = Math.max(
+    0,
+    ...Object.entries(ctx.actualLongestRun ?? {})
+      .filter(([date]) => date >= from && date < ctx.today)
+      .map(([, m]) => m)
+  );
+  const planned = runs([...weeks.values()])
+    .filter(({ date }) => date >= from && date < longest.date)
+    // Past days count for what was recorded, when recordings exist.
+    .filter(({ date }) => date >= ctx.today || !ctx.actualLongestRun);
+  // The week's own runs say nothing about what came before it.
+  const known = recorded > 0 || ctx.baseline || planned.some((r) => r.date < week.startDate);
+  if (!known) return null;
+  const before = Math.max(
+    recorded || (ctx.baseline?.longestRunMinutes ?? 0),
+    ...planned.map((r) => r.workout.durationMinutes ?? 0)
+  );
+  if (!before) return null;
+  const pct = (minutes / before - 1) * 100;
+  if (pct <= LIMITS.longRunSpikePct || minutes - before <= LIMITS.longRunSpikeMinutes) return null;
+  return {
+    rule: "long_run_spike",
+    severity: "warn",
+    key: `long_run_spike:${week.startDate}`,
+    weekNumber: week.weekNumber,
+    value: pct,
+    params: {
+      week: week.weekNumber,
+      name: longest.workout.name,
+      minutes,
+      before,
+      pct: Math.round(pct),
+      limit: LIMITS.longRunSpikePct,
+    },
+    text: `Week ${week.weekNumber}: "${longest.workout.name}" lasts ${minutes} min, ${Math.round(pct)}% more than the longest run of the 30 days before (${before} min) - lengthen it by ~${LIMITS.longRunSpikePct}% (or ${LIMITS.longRunSpikeMinutes} min) at most`,
+  };
+}
+
+function tooMuchQuality(week: TrainingWeek): GuardrailFinding | null {
+  const count = sessions(week).filter(({ workout: w }) => w.sport === "run" && isHard(w)).length;
+  if (count <= LIMITS.hardRunsPerWeek) return null;
+  return {
+    rule: "too_much_quality",
+    severity: "warn",
+    key: `too_much_quality:${week.startDate}`,
+    weekNumber: week.weekNumber,
+    value: count,
+    params: { week: week.weekNumber, count, limit: LIMITS.hardRunsPerWeek },
+    text: `Week ${week.weekNumber}: ${count} hard runs - keep it to ${LIMITS.hardRunsPerWeek} at most, a long run with race-pace blocks included`,
+  };
+}
+
+/** Every 5th week in a row without a lighter one. */
+function missingRecovery(
+  weeks: TrainingWeek[],
+  byStart: Map<string, TrainingWeek>,
+  ctx: GuardrailContext
+): GuardrailFinding[] {
+  const out: GuardrailFinding[] = [];
+  const volumes: number[] = [];
+  let loading = 0;
+  for (const week of [...weeks].sort((a, b) => a.startDate.localeCompare(b.startDate))) {
+    const volume = weekVolume(week.startDate, byStart, ctx) ?? 0;
+    const biggest = Math.max(0, ...volumes.slice(-4));
+    volumes.push(volume);
+    loading = volume <= biggest * LIMITS.lighterWeekRatio ? 0 : loading + 1;
+    if (!loading || loading % (LIMITS.loadingWeeks + 1) || week.endDate < ctx.today) continue;
+    out.push({
+      rule: "no_recovery_week",
+      severity: "warn",
+      key: `no_recovery_week:${week.startDate}`,
+      weekNumber: week.weekNumber,
+      value: loading,
+      params: { week: week.weekNumber, count: loading },
+      text: `Week ${week.weekNumber}: ${loading} weeks in a row without a lighter one - cut one of them by 25-40%`,
+    });
+  }
+  return out;
+}
+
+function missingTaper(
+  weeks: TrainingWeek[],
+  byStart: Map<string, TrainingWeek>,
+  ctx: GuardrailContext
+): GuardrailFinding | null {
+  const { raceDate } = ctx;
+  const week = weeks.find((w) => raceDate && w.startDate <= raceDate && raceDate <= w.endDate);
+  if (!raceDate || !week || raceDate < ctx.today) return null;
+  const biggest = Math.max(
+    0,
+    ...[1, 2, 3, 4].map((k) => weekVolume(addDays(week.startDate, -7 * k), byStart, ctx) ?? 0)
+  );
+  const minutes = weeks
+    .flatMap(sessions)
+    .filter(({ date }) => date >= addDays(raceDate, -6) && date < raceDate)
+    .reduce((sum, { workout }) => sum + (workout.durationMinutes ?? 0), 0);
+  if (!biggest) return null;
+  const pct = (minutes / biggest) * 100;
+  if (pct <= LIMITS.taperPct) return null;
+  return {
+    rule: "no_taper",
+    severity: "warn",
+    key: "no_taper",
+    weekNumber: week.weekNumber,
+    value: pct,
+    params: { week: week.weekNumber, minutes, biggest, pct: Math.round(pct) },
+    text: `Week ${week.weekNumber}: ${hours(minutes)} in the 6 days before the race, ${Math.round(pct)}% of the biggest of the 4 weeks before (${hours(biggest)}) - cut volume by 41-60%, keep some intensity`,
   };
 }
 
@@ -215,19 +364,32 @@ export function checkWeeks(weeks: TrainingWeek[], ctx: GuardrailContext): Guardr
   const byStart = new Map(weeks.map((w) => [w.startDate, w]));
   const out: GuardrailFinding[] = [];
   for (const week of weeks) {
-    for (const f of [volumeJump(week, byStart, ctx), monotony(week), longRunShare(week)]) {
+    for (const f of [
+      volumeJump(week, byStart, ctx),
+      longRunSpike(week, byStart, ctx),
+      monotony(week),
+      longRunShare(week),
+      tooMuchQuality(week),
+    ]) {
       if (f) out.push(f);
     }
   }
+  out.push(...missingRecovery(weeks, byStart, ctx));
+  const taper = missingTaper(weeks, byStart, ctx);
+  if (taper) out.push(taper);
 
-  const hard = weeks
+  // An easy long session needs an easy day beside it too, though two of them
+  // may follow each other (a triathlete's weekend).
+  const demanding = weeks
     .flatMap((week) => sessions(week).map((s) => ({ ...s, week })))
-    .filter(({ workout }) => isHard(workout))
+    .filter(({ workout }) => isHard(workout) || workout.type === "long")
     .sort((a, b) => a.date.localeCompare(b.date));
-  for (let i = 1; i < hard.length; i++) {
-    const a = hard[i - 1];
-    const b = hard[i];
+  const hard = demanding.filter(({ workout }) => isHard(workout));
+  for (let i = 1; i < demanding.length; i++) {
+    const a = demanding[i - 1];
+    const b = demanding[i];
     if (b.date > addDays(a.date, 1)) continue;
+    if (!isHard(a.workout) && !isHard(b.workout)) continue;
     // Two hard sessions already done are history, not a plan to fix.
     if (a.workout.completed && b.workout.completed) continue;
     const when = a.date === b.date ? `both on ${b.date}` : `on ${a.date} and ${b.date}`;
@@ -238,7 +400,7 @@ export function checkWeeks(weeks: TrainingWeek[], ctx: GuardrailContext): Guardr
       weekNumber: b.week.weekNumber,
       value: 1,
       params: { a: a.workout.name, b: b.workout.name, dateA: a.date, dateB: b.date },
-      text: `"${a.workout.name}" and "${b.workout.name}" are hard sessions ${when} - put an easy day between them`,
+      text: `"${a.workout.name}" and "${b.workout.name}" are demanding sessions ${when} - put an easy day between them`,
     });
   }
 

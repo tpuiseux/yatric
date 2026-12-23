@@ -1,8 +1,9 @@
-import type { RaceStrategy } from "../../../schema/training-plan.js";
 import {
+  MIN_WEEKS,
   RACE_DISTANCES,
   TRI_DISTANCES,
   WEEKDAYS,
+  weeksNeeded,
   type PlanForm,
   type RaceDistanceKey,
   type Weekday,
@@ -11,7 +12,6 @@ import { isIsoDate, ValidationError } from "../validation.js";
 
 /** The "Create a plan" form, validated, and the weeks it makes room for. */
 
-export const MIN_WEEKS = 3;
 export const MAX_WEEKS = 30;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -107,12 +107,24 @@ export function parsePlanForm(input: unknown, today: string): PlanForm {
   const longRideDay = WEEKDAYS.includes(input.longRideDay as Weekday)
     ? (input.longRideDay as Weekday)
     : "saturday";
+  if (!availableDays.includes(longRunDay)) {
+    throw new ValidationError("The long run is on a day you can't train");
+  }
+  if (sport !== "run" && !availableDays.includes(longRideDay)) {
+    throw new ValidationError("The long ride is on a day you can't train");
+  }
+  const runsPerWeek = num(input.runsPerWeek, 2, 7, "Runs per week");
+  if (runsPerWeek > availableDays.length) {
+    throw new ValidationError(
+      `${runsPerWeek} runs per week don't fit in ${availableDays.length} training days`
+    );
+  }
   const css = tri ? text(input.css, 10) : "";
   if (css && !/^\d:\d{2}$/.test(css)) {
     throw new ValidationError("CSS looks like 1:50 (per 100 m)");
   }
 
-  return {
+  const form: PlanForm = {
     sport,
     raceName,
     raceDate,
@@ -124,7 +136,7 @@ export function parsePlanForm(input: unknown, today: string): PlanForm {
     startDate,
     availableDays,
     longRunDay,
-    runsPerWeek: num(input.runsPerWeek, 2, 7, "Runs per week"),
+    runsPerWeek,
     currentWeeklyKm: num(input.currentWeeklyKm, 0, 300, "Weekly distance"),
     longestRecentRunKm: num(input.longestRecentRunKm, 0, 150, "Longest recent run"),
     yearsRunning: num(input.yearsRunning, 0, 60, "Years running"),
@@ -145,6 +157,18 @@ export function parsePlanForm(input: unknown, today: string): PlanForm {
     css,
     longRideDay,
   };
+  checkFeasible(form, weeks);
+  return form;
+}
+
+/** Refuses what no plan can make safe: a race whose long run can't be reached in time. */
+function checkFeasible(form: PlanForm, weeks: number): void {
+  const needed = weeksNeeded(form);
+  if (weeks < needed) {
+    throw new ValidationError(
+      `From a longest run of ${form.longestRecentRunKm} km, getting ready for this race takes about ${needed} weeks (this plan: ${weeks}) - pick a later race or a shorter distance`
+    );
+  }
 }
 
 /** Weeks from the start Monday to the week of the race, inclusive. */
@@ -172,15 +196,4 @@ export function weekFrames(startDate: string, raceDate: string): WeekFrame[] {
       dates: Array.from({ length: 7 }, (_, d) => addDays(start, d)),
     };
   });
-}
-
-/** The race's distances in km: each leg's for a triathlon, else the run's. */
-export function raceDistances(form: PlanForm): NonNullable<RaceStrategy["event"]["distances"]> {
-  if (form.sport === "snow-triathlon") return { ...form.legsKm! };
-  if (form.sport === "triathlon") {
-    const { swim, bike, run } = TRI_DISTANCES[form.distance as keyof typeof TRI_DISTANCES];
-    return { swim, bike, run };
-  }
-  if (form.distance === "other") return { run: form.distanceKm! };
-  return { run: RACE_DISTANCES[form.distance as keyof typeof RACE_DISTANCES].km };
 }

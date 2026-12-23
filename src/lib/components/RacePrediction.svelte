@@ -186,7 +186,11 @@
     </form>
   {:else if onGoalChange}
     <button class="goal-btn" title={m.prediction.editGoal} onclick={startEdit}>
-      {goal !== null ? m.prediction.goalShort(formatClock(goal)) : m.prediction.setGoal}
+      {goal === null
+        ? m.prediction.setGoal
+        : compact
+          ? m.prediction.goalShort(formatClock(goal))
+          : m.prediction.editGoal}
       <span aria-hidden="true">✎</span>
     </button>
   {:else if goal !== null}
@@ -195,7 +199,7 @@
 {/snippet}
 
 <section class="prediction" class:compact aria-label={m.plan.prediction}>
-  <span class="label">{m.prediction.label}</span>
+  {#if compact || seconds === null}<span class="label">{m.prediction.label}</span>{/if}
   {#if seconds === null}
     <p class="empty">{m.prediction.empty}</p>
     {@render goalEditor()}
@@ -221,19 +225,40 @@
         {/if}
       </span>
     {:else}
-      <span class="figure-l big">{formatClock(seconds)}</span>
-      <span class="label">{m.prediction.pace(formatSpeed(distance / seconds, display))}</span>
-      {#if trendText}
-        <span
-          class="trend"
-          class:good={trendText.good === true}
-          class:bad={trendText.good === false}>{trendText.text}</span
-        >
+      <div class="figures">
+        <div>
+          <span class="label">{m.prediction.label}</span>
+          <span class="figure-l">{formatClock(seconds)}</span>
+          <span class="label num">{formatSpeed(distance / seconds, display)}</span>
+          {#if trendText}
+            <span
+              class="trend"
+              class:good={trendText.good === true}
+              class:bad={trendText.good === false}>{trendText.text}</span
+            >
+          {/if}
+        </div>
+        <div>
+          <span class="label">{m.prediction.goalLabel}</span>
+          {#if goal !== null}
+            <span class="figure-l">{formatClock(goal)}</span>
+            <span class="label num">{formatSpeed(distance / goal, display)}</span>
+            <span class="trend">
+              {Math.abs(seconds - goal) < 30
+                ? m.prediction.gapOnTarget
+                : seconds > goal
+                  ? m.prediction.gapBehind(formatClock(seconds - goal))
+                  : m.prediction.gapAhead(formatClock(goal - seconds))}
+            </span>
+          {/if}
+          {#if !editing}{@render goalEditor()}{/if}
+        </div>
+      </div>
+      {#if editing}
+        {@render goalEditor()}
+      {:else if goal !== null}
+        <p class="small muted">{m.prediction.goalAdapts}</p>
       {/if}
-      {#if goal !== null && !editing}
-        <span class="label">{goalLine}</span>
-      {/if}
-      {@render goalEditor()}
     {/if}
 
     {#if !compact}
@@ -390,8 +415,17 @@
     line-height: 18px;
     color: var(--ink-muted);
   }
-  .big {
-    font-size: 72px;
+  .figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    max-width: 560px;
+    margin-bottom: var(--space-3);
+  }
+  .figures > div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .chart {
@@ -457,5 +491,18 @@
   }
   .note {
     margin-top: var(--space-3);
+  }
+
+  @media (max-width: 800px) {
+    .figures .figure-l {
+      font-size: 44px;
+    }
+    .figures .goal-btn,
+    summary {
+      min-height: 44px;
+    }
+    summary {
+      line-height: 44px;
+    }
   }
 </style>

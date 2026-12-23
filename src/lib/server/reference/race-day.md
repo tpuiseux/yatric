@@ -44,11 +44,11 @@
 
 ## Marathon Pacing
 
-| Strategy        | Best For                           | Execution                                        |
-| --------------- | ---------------------------------- | ------------------------------------------------ |
-| Even splits     | First-timers, conservative goals   | Run every mile at goal pace                      |
-| Slight negative | Experienced, controlled starters   | First half at goal+5-10s/km, second half at goal |
-| Progressive     | Very experienced, aggressive goals | First 15km easy, 15-30km at goal, 30-42km push   |
+| Strategy        | Best For                           | Execution                                               |
+| --------------- | ---------------------------------- | ------------------------------------------------------- |
+| Even splits     | First-timers, conservative goals   | Run every mile at goal pace                             |
+| Slight negative | Experienced, controlled starters   | First half at goal+3-5s/km, second half at goal-3-5s/km |
+| Progressive     | Very experienced, aggressive goals | First 15km easy, 15-30km at goal, 30-42km push          |
 
 **Red flags during marathon:**
 
@@ -142,9 +142,9 @@ Pre-race: 3 hours before: 100-150g carbs
           30min before: Sip sports drink
 
 Race:
-- Take gel every 45-60min (start at 45min mark)
+- 60-90g of carbs per hour, at the rate practised on long runs: a gel (25-30g) every 20-30min, or sports drink with it
 - Water at every other aid station
-- Total: 90-150g carbs depending on time
+- Total: 180-300g carbs depending on time
 ```
 
 ---

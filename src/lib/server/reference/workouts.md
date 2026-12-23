@@ -171,7 +171,7 @@ Great for teaching pace discipline and finishing strong
 | 5K            | 10-12km          | Weekly          | Some quality in long runs OK     |
 | 10K           | 14-16km          | Weekly          | Include some tempo               |
 | Half Marathon | 18-22km          | Weekly          | 1-2 runs at goal pace            |
-| Marathon      | 32-35km          | Every 2-3 weeks | Don't exceed 3.5hr               |
+| Marathon      | 28-32km          | Every 2-3 weeks | Don't exceed 3hr                 |
 | Ultra (50K)   | 35-45km or 4-5hr | Every 2-3 weeks | Time-based, practice nutrition   |
 | Ultra (100K+) | 50-60km or 5-6hr | Monthly         | Back-to-back long runs work well |
 

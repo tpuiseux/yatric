@@ -1,9 +1,9 @@
 <script lang="ts">
   import type { Workout } from "../../schema/training-plan.js";
   import type { RecordedActivity, WorkoutFeedback } from "../trainingLog.js";
-  import type { Settings } from "../settings.js";
+  import { paceToSeconds, type Settings } from "../settings.js";
   import { getI18n } from "../i18n/index.js";
-  import { intensityOf } from "../intensity.js";
+  import { intensityOf, longRunFastZone } from "../intensity.js";
   import { activityParts } from "../format.js";
 
   /**
@@ -21,6 +21,8 @@
     settings: Settings;
     /** Larger type, for today's sessions. */
     large?: boolean;
+    /** Name first and one line under it, for the phone's week. */
+    compact?: boolean;
     onClick: () => void;
   }
 
@@ -31,6 +33,7 @@
     missed = false,
     settings,
     large = false,
+    compact = false,
     onClick,
   }: Props = $props();
 
@@ -46,6 +49,11 @@
     intensity === "rest" ? "rest" : missed && !workout.completed ? "missed" : intensity
   );
 
+  // A long run with race-pace blocks shows both colours.
+  const fast = $derived(
+    kind === "z2" ? longRunFastZone(workout, paceToSeconds(settings.run.thresholdPace)) : null
+  );
+
   let dragging = $state(false);
 
   function handleDragStart(e: DragEvent) {
@@ -58,6 +66,10 @@
 <button
   class="session {kind}"
   class:large
+  class:compact
+  class:strength={workout.sport === "strength"}
+  style:--fast={fast ? `var(--${fast})` : undefined}
+  class:fast
   class:dragging
   draggable="true"
   ondragstart={handleDragStart}
@@ -65,12 +77,18 @@
   onclick={onClick}
 >
   <span class="meta">
-    <span>{kind === "missed" ? `${label}, ${m.session.missed}` : label}</span>
-    {#if workout.durationMinutes}
+    <span
+      >{kind !== "missed"
+        ? label
+        : compact
+          ? m.session.missed
+          : `${label}, ${m.session.missed}`}</span
+    >
+    {#if workout.durationMinutes && !(compact && recorded.length)}
       <span class="num">{fmt.duration(workout.durationMinutes)}</span>
     {/if}
   </span>
-  <span class="name">{workout.name}</span>
+  <span class="name">{compact && workout.sport === "strength" ? label : workout.name}</span>
   {#each recorded as activity (activity.id)}
     {@const p = activityParts(activity, settings, fmt)}
     <span class="done">
@@ -199,6 +217,39 @@
     font-size: 11px;
     line-height: 16px;
     font-weight: 650;
+  }
+
+  .fast {
+    padding-right: calc(12% + var(--space-2));
+    background: linear-gradient(90deg, var(--z2) 88%, var(--fast) 88%) border-box;
+  }
+
+  .compact {
+    flex: 1 1 130px;
+    flex-flow: row wrap;
+    align-content: center;
+    gap: 0 var(--space-2);
+    width: auto;
+    min-height: 52px;
+    padding-block: 6px;
+  }
+  .compact.strength {
+    flex: 0 1 96px;
+  }
+  .compact .name {
+    order: -1;
+    flex-basis: 100%;
+    font-size: 15px;
+  }
+  .compact .meta,
+  .compact .done {
+    margin: 0;
+    font-size: 13px;
+  }
+  .compact:not(.missed) .meta > :first-child,
+  .compact:not(.missed) .meta:not(:has(.num)),
+  .compact.missed .num {
+    display: none;
   }
 
   .large {

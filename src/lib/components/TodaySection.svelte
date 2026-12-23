@@ -13,7 +13,8 @@
 
   /**
    * The top of the plan, the question the app is opened for: what's on
-   * today, what the body says this morning, and how far the race is.
+   * today, what the body says this morning, and how far the race is. Phones have
+   * TodayPhone.
    */
   interface Props {
     plan: TrainingPlan;
@@ -152,28 +153,6 @@
     }
     .cell:nth-child(even) {
       border-left: 1px solid var(--line);
-    }
-  }
-  @media (max-width: 640px) {
-    .cell {
-      padding: var(--space-4);
-    }
-    .now {
-      grid-column: 1 / -1;
-      border-bottom: 1px solid var(--line);
-    }
-    .cell:nth-child(n + 3) {
-      border-top: 0;
-    }
-    .cell:nth-child(even) {
-      border-left: 0;
-    }
-    .cell:nth-child(3) {
-      border-left: 1px solid var(--line);
-    }
-    .cell:nth-child(4) {
-      grid-column: 1 / -1;
-      border-top: 1px solid var(--line);
     }
   }
 </style>

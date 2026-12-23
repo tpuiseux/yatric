@@ -8,6 +8,7 @@
 import type {
   AthleteAssessment,
   AthleteZones,
+  RaceStrategy,
   TrainingPhase,
   TrainingWeek,
 } from "../schema/training-plan.js";
@@ -114,4 +115,30 @@ export interface DraftView {
   planId: string | null;
   /** The coach is working on it right now. */
   running: boolean;
+}
+
+/** The race's distances in km: each leg's for a triathlon, else the run's. */
+export function raceDistances(form: PlanForm): NonNullable<RaceStrategy["event"]["distances"]> {
+  if (form.sport === "snow-triathlon") return { ...form.legsKm! };
+  if (form.sport === "triathlon") {
+    const { swim, bike, run } = TRI_DISTANCES[form.distance as keyof typeof TRI_DISTANCES];
+    return { swim, bike, run };
+  }
+  if (form.distance === "other") return { run: form.distanceKm! };
+  return { run: RACE_DISTANCES[form.distance as keyof typeof RACE_DISTANCES].km };
+}
+
+export const MIN_WEEKS = 3;
+/** Km a long run gains per week on average, lighter weeks included. */
+const LONG_RUN_GAIN_KM = 2;
+
+/**
+ * Weeks it takes to be ready for the race's running. Long runs top out around
+ * two thirds of it, 24 km at least for a marathon and beyond; the last two
+ * weeks are the taper.
+ */
+export function weeksNeeded(form: PlanForm): number {
+  const longRun = Math.min(24, (raceDistances(form).run ?? 0) * 0.66);
+  const missing = longRun - form.longestRecentRunKm;
+  return missing > 0 ? Math.max(MIN_WEEKS, Math.ceil(missing / LONG_RUN_GAIN_KM) + 2) : MIN_WEEKS;
 }

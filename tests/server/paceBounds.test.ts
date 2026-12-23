@@ -66,15 +66,15 @@ describe("run pace zone bounds through Settings", () => {
     const settings = deriveSettingsFromPlan(planWithBounds());
     settings.run.paceZones = mergeRecalculatedRunPaceZones(
       settings.run.paceZones,
-      recalculateRunPaceZones("4:00") // E = round(240 * 1.18) = 283s = "4:43"
+      recalculateRunPaceZones("4:00") // E = round(240 * 1.28) = 307s = "5:07"
     );
     const zones = runPaceZones(settings);
 
     const easy = zones.find((z) => z.zone === "E")!;
-    expect(easy.pace).toBe("4:43");
-    // 283/341 of the original bounds, still slower-than / faster-than pace
-    expect(easy.low).toBe("4:55/km");
-    expect(easy.high).toBe("4:32/km");
+    expect(easy.pace).toBe("5:07");
+    // 307/341 of the original bounds, still slower-than / faster-than pace
+    expect(easy.low).toBe("5:20/km");
+    expect(easy.high).toBe("4:55/km");
 
     // RP isn't recalculated - kept with its original bounds
     expect(zones.find((z) => z.zone === "RP")).toMatchObject({ low: "4:47/km", high: "4:41/km" });

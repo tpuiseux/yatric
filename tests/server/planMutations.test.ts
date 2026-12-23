@@ -112,25 +112,33 @@ describe("setGoalTime", () => {
           low: "5:10/km",
           high: "4:50/km",
         },
+        { zone: "RP", name: "Race", pace: "4:16/km", low: "4:18/km", high: "4:14/km" },
       ],
       goalTime: "3:00:00",
     } as unknown as NonNullable<TrainingPlan["zones"]["run"]>["pace"];
     return plan;
   }
 
-  it("moves the goal, race pace and every pace zone together", () => {
-    const plan = setGoalTime(marathon(), 3.3 * 3600); // 3:18:00, 10% slower
+  it("moves the goal and race pace, not the paces that come from fitness", () => {
+    const before = marathon();
+    const step = (description: string, valueLow: number, valueHigh: number) => ({
+      type: "work" as const,
+      duration: { unit: "kilometers" as const, value: 1 },
+      intensity: { unit: "pace_zone" as const, value: 0, description, valueLow, valueHigh },
+    });
+    const main = [step("goal pace", 254, 258), step("10K pace", 230, 234), step("E", 254, 258)];
+    const workout = before.weeks[0].days.flatMap((d) => d.workouts)[0];
+    Object.assign(workout, { completed: false, structure: { main } });
+
+    const plan = setGoalTime(before, 3.3 * 3600); // 3:18:00, 10% slower
+    expect(main.map((s) => s.intensity.valueLow)).toEqual([279, 230, 254]);
     const pace = plan.zones.run!.pace!;
     expect(raceTarget(plan)!.goalSeconds).toBe(11880);
     expect((pace as unknown as { goalTime: string }).goalTime).toBe("3:18:00");
-    expect(pace.thresholdPace).toBe("4:24/km");
-    expect(pace.thresholdPaceSeconds).toBe(264);
-    expect(pace.zones[0]).toMatchObject({
-      pace: "5:30/km",
-      paceSeconds: 330,
-      low: "5:41/km",
-      high: "5:19/km",
-    });
+    expect(pace.thresholdPace).toBe("4:00/km");
+    expect(pace.thresholdPaceSeconds).toBe(240);
+    expect(pace.zones[0]).toMatchObject({ pace: "5:00/km", low: "5:10/km", high: "4:50/km" });
+    expect(pace.zones[1]).toMatchObject({ pace: "4:42/km", low: "4:44/km", high: "4:39/km" });
     expect(plan.raceStrategy.pacing.run!.targetPace).toBe("4:42/km");
   });
 

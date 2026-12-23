@@ -32,17 +32,17 @@ Their plan should focus on **rebuilding** (faster progression possible) rather t
 | Signal                              | Interpretation                       |
 | ----------------------------------- | ------------------------------------ |
 | Long sessions at low HR             | Excellent aerobic base in that sport |
-| Low suffer_score per minute         | Sport feels easy to them (strength)  |
-| High suffer_score per minute        | Sport is hard for them (limiter)     |
+| Low training load per minute        | Sport feels easy to them (strength)  |
+| High training load per minute       | Sport is hard for them (limiter)     |
 | Historical peaks >> recent activity | Dormant fitness, will return quickly |
 | No historical data for a sport      | True beginner, needs careful build   |
 | Consistent high volume              | Sport they enjoy and prioritize      |
 
-**Limiter identification**: Compare suffer_per_minute and average HR across sports. The sport with highest relative effort for similar durations is the limiter.
+**Limiter identification**: Compare training load per minute and average HR across sports. The sport with highest relative effort for similar durations is the limiter.
 
 ## Example Interpretation
 
-_"The athlete's swim data shows 5000m sessions at avg HR 125 with suffer_score of 45. Their runs show 10km at avg HR 165 with suffer_score of 120. Swimming is clearly a strength (low effort, long duration). Running is a limiter (high effort, shorter duration). Even though they haven't swum in 4 months, that fitness will return quickly with a few weeks of swimming. The plan should prioritize run development while maintaining swim fitness with modest volume."_
+_"The athlete's swim data shows 5000m sessions at avg HR 125 with a training load of 45. Their runs show 10km at avg HR 165 with a training load of 120. Swimming is clearly a strength (low effort, long duration). Running is a limiter (high effort, shorter duration). Even though they haven't swum in 4 months, that fitness will return quickly with a few weeks of swimming. The plan should prioritize run development while maintaining swim fitness with modest volume."_
 
 ## Event Requirements Reference
 
@@ -86,40 +86,10 @@ _"The athlete's swim data shows 5000m sessions at avg HR 125 with suffer_score o
 
 9. **Long session scheduling**: _"Which days work best for your long ride and long run? I see from your data you typically do long rides on [day]."_ (Check their historical patterns first—look for rides >2hr and runs >1hr to infer preferred days)
 
-### Inferring Long Session Preferences
-
-Before asking, analyze their Strava data to identify patterns:
-
-```sql
--- Find preferred days for long rides (>90 min)
-SELECT
-  strftime('%w', start_date) as day_of_week,
-  COUNT(*) as count
-FROM activities
-WHERE sport_type = 'Ride'
-  AND moving_time > 5400
-GROUP BY day_of_week
-ORDER BY count DESC;
-
--- Find preferred days for long runs (>60 min)
-SELECT
-  strftime('%w', start_date) as day_of_week,
-  COUNT(*) as count
-FROM activities
-WHERE sport_type IN ('Run', 'Trail Run')
-  AND moving_time > 3600
-GROUP BY day_of_week
-ORDER BY count DESC;
-```
-
-Day mapping: 0=Sunday, 1=Monday, ..., 6=Saturday
-
-Use this data to make an informed suggestion: _"I notice you typically do your long rides on Saturday and long runs on Sunday. Should we keep that pattern?"_
-
 ### Example Dialogue
 
 ```
-Based on your Strava data, here's my initial assessment:
+Based on your Garmin data, here's my initial assessment:
 
 **Strengths:**
 - Swimming: Your 5000m sessions at HR 125 suggest excellent swim fitness.

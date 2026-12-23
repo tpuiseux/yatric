@@ -4,8 +4,10 @@ import { loadPlanForUser } from "$lib/server/plans.js";
 import { getActivitiesByDate } from "$lib/server/activities.js";
 import { getFeedbackForPlan } from "$lib/server/feedback.js";
 import { getRacePrediction } from "$lib/server/racePrediction.js";
-import { getWeekReviews } from "$lib/server/weekReview.js";
+import { getWeekReviews, todayLocal } from "$lib/server/weekReview.js";
 import { getLoadSeries } from "$lib/server/load.js";
+import { isGarminConnected } from "$lib/server/garminCredentials.js";
+import { guardrailContext } from "$lib/server/guardrails.js";
 
 export const load: PageServerLoad = async ({ params, locals }) => {
   const userId = locals.user!.id;
@@ -26,5 +28,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     prediction: getRacePrediction(userId, plan),
     weekReviews: getWeekReviews(userId, params.id, plan, activitiesByDate, feedback),
     load: getLoadSeries(userId, plan),
+    garminConnected: isGarminConnected(userId),
+    guardrails: guardrailContext(userId, plan.weeks?.[0]?.startDate ?? todayLocal(), plan),
   };
 };

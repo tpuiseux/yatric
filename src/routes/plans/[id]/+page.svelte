@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { invalidateAll } from "$app/navigation";
+  import { pushState, refreshAll, replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { base } from "$app/paths";
   import type { PageData } from "./$types";
@@ -11,7 +11,8 @@
     buildPreferencesFromSettings,
     type Settings,
   } from "$lib/settings.js";
-  import AppBar, { type PlanView } from "$lib/components/AppBar.svelte";
+  import AppBar from "$lib/components/AppBar.svelte";
+  import TodayPhone from "$lib/components/TodayPhone.svelte";
   import TodaySection from "$lib/components/TodaySection.svelte";
   import WeekView from "$lib/components/WeekView.svelte";
   import PhaseStrip from "$lib/components/PhaseStrip.svelte";
@@ -19,13 +20,16 @@
   import WorkoutModal from "$lib/components/WorkoutModal.svelte";
   import ActivityModal from "$lib/components/ActivityModal.svelte";
   import SettingsModal from "$lib/components/SettingsModal.svelte";
+  import Sheet from "$lib/components/Sheet.svelte";
   import CoachPanel from "$lib/components/CoachPanel.svelte";
   import LoadPanel from "$lib/components/LoadPanel.svelte";
   import RecoverySignals from "$lib/components/RecoverySignals.svelte";
   import { getI18n } from "$lib/i18n/index.js";
   import { getTodayISO } from "$lib/utils.js";
+  import { checkWeeks, newFindings } from "$lib/guardrails.js";
+  import { guardrailText } from "$lib/guardrailText.js";
   import { runSync } from "$lib/garminSyncClient.js";
-  import { matchDay, type RecordedActivity } from "$lib/trainingLog.js";
+  import { matchDay, type FeedbackDraft, type RecordedActivity } from "$lib/trainingLog.js";
 
   interface Props {
     data: PageData;
@@ -39,8 +43,23 @@
 
   const settings = $derived(deriveSettingsFromPlan(data.plan));
 
-  let view = $state<PlanView>("week");
-  let coachOpen = $state(false);
+  // What's on screen lives in the browser's history, so the back button
+  // closes a session or returns to the last tab instead of leaving the plan.
+  // Refresh with refreshAll: invalidateAll would reset it.
+  const view = $derived(page.state.view ?? "today");
+  const coachOpen = $derived(page.state.coach ?? false);
+  const overlay = $derived(page.state.overlay);
+
+  function go(state: App.PageState) {
+    const next = { ...page.state, overlay: undefined, ...state };
+    // From an open sheet: it's replaced, going back doesn't reopen it.
+    if (overlay) replaceState("", next);
+    else pushState("", next);
+    if (state.view && state.view !== view) scrollTo(0, 0);
+  }
+  function closeOverlay() {
+    if (page.state.overlay) history.back();
+  }
 
   // The week on show: this one, else week 1 before the plan, else the last.
   const today = getTodayISO();
@@ -56,7 +75,6 @@
   let selectedWeek = $state(defaultWeek());
 
   let errorMessage = $state<string | null>(null);
-  let settingsOpen = $state(false);
 
   type ModalState =
     | { mode: "view" | "edit"; workout: Workout; day: TrainingDay }
@@ -76,7 +94,7 @@
   let garminSyncing = $state(false);
   onMount(() => {
     runSync(false, () => (garminSyncing = true))
-      .then((state) => (state ? invalidateAll() : undefined))
+      .then((state) => (state ? refreshAll() : undefined))
       .catch(() => {
         // Best-effort: Settings -> Garmin shows the sync state and any error.
       })
@@ -89,10 +107,10 @@
       const body = await res.json().catch(() => null);
       throw new Error(body?.message ?? `Request failed (${res.status})`);
     }
-    await invalidateAll();
+    await refreshAll();
   }
 
-  async function handleSaveFeedback(workoutId: string, feedback: unknown) {
+  async function handleSaveFeedback(workoutId: string, feedback: FeedbackDraft) {
     await feedbackRequest(workoutId, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -108,6 +126,11 @@
     await feedbackRequest(workoutId, { method: "DELETE" });
   }
 
+  function weekDates(date: string): string[] {
+    const week = data.plan.weeks?.find((w) => w.startDate <= date && date <= w.endDate);
+    return (week?.days ?? []).map((d) => d.date);
+  }
+
   const planDateRange = $derived.by(() => {
     const dates = (data.plan.weeks ?? []).flatMap((w) => (w.days ?? []).map((d) => d.date)).sort();
     return { min: dates[0] ?? "", max: dates[dates.length - 1] ?? "" };
@@ -121,7 +144,7 @@
         const body = await res.json().catch(() => null);
         throw new Error(body?.message ?? m.common.requestFailed(res.status));
       }
-      await invalidateAll();
+      await refreshAll();
       return await res.json();
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : m.common.somethingWrong;
@@ -136,10 +159,30 @@
 
   function handleWorkoutClick(workout: Workout, day: TrainingDay) {
     modalState = { mode: "view", workout, day };
+    go({ overlay: "workout" });
   }
 
   function handleAddWorkout(day: TrainingDay) {
     modalState = { mode: "create", day };
+    go({ overlay: "workout" });
+  }
+
+  /** What moving a session would do to the plan, as the guardrails see it. */
+  function moveWarnings(workoutId: string, newDate: string): string[] {
+    const weeks = data.plan.weeks ?? [];
+    const all = weeks.flatMap((w) => (w.days ?? []).flatMap((d) => d.workouts ?? []));
+    const workout = all.find((w) => w.id === workoutId);
+    if (!workout) return [];
+    const moved = weeks.map((w) => ({
+      ...w,
+      days: (w.days ?? []).map((d) => {
+        const kept = (d.workouts ?? []).filter((x) => x.id !== workoutId);
+        return { ...d, workouts: d.date === newDate ? [...kept, workout] : kept };
+      }),
+    }));
+    return newFindings(checkWeeks(weeks, data.guardrails), checkWeeks(moved, data.guardrails)).map(
+      (f) => guardrailText(f, m, fmt)
+    );
   }
 
   function handleWorkoutMove(workoutId: string, newDate: string) {
@@ -160,9 +203,8 @@
     } catch {
       // request() already put the message in the error banner
     } finally {
-      // Close even on failure: on a phone the modal is full-screen and would
-      // hide the error banner behind it.
-      modalState = null;
+      // Close even on failure: the sheet would hide the error banner.
+      closeOverlay();
     }
   }
 
@@ -181,14 +223,14 @@
     }
   }
 
-  async function handleSave(updates: Partial<Workout>) {
+  async function handleSave(updates: Partial<Workout>, date: string) {
     if (!modalState) return;
 
     if (modalState.mode === "create") {
       await request(workoutsUrl(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: modalState.day.date, workout: updates }),
+        body: JSON.stringify({ date, workout: updates }),
       });
     } else {
       await request(workoutsUrl(modalState.workout.id), {
@@ -197,12 +239,13 @@
         body: JSON.stringify({ action: "edit", updates }),
       });
     }
-    modalState = null;
+    closeOverlay();
   }
 
   async function handleDelete(workoutId: string) {
     await request(workoutsUrl(workoutId), { method: "DELETE" });
     modalState = null;
+    closeOverlay();
   }
 
   function handleGoalChange(goalSeconds: number) {
@@ -233,7 +276,7 @@
         for (const x of d.workouts ?? []) {
           if (x.sport === "rest") continue;
           sessions++;
-          minutes += x.durationMinutes ?? 0;
+          if (x.sport !== "race") minutes += x.durationMinutes ?? 0;
         }
       }
     }
@@ -244,7 +287,7 @@
 
   function askCoach(text: string) {
     coachRequest = { id: Date.now(), text };
-    coachOpen = true;
+    go({ coach: true });
   }
 
   function handleExportPlan() {
@@ -267,10 +310,10 @@
 <AppBar
   plan={data.plan}
   {view}
-  onView={(v) => (view = v)}
+  onView={(v, coach = coachOpen) => (v !== view || coach !== coachOpen) && go({ view: v, coach })}
   {coachOpen}
-  onToggleCoach={() => (coachOpen = !coachOpen)}
-  onSettings={() => (settingsOpen = true)}
+  onToggleCoach={() => go({ coach: !coachOpen })}
+  onSettings={() => go({ overlay: "settings" })}
 />
 
 <div class="layout" class:coach-open={coachOpen}>
@@ -279,40 +322,63 @@
       <div class="notice error" role="alert">{errorMessage}</div>
     {/if}
 
-    {#if view === "week"}
-      <TodaySection
-        plan={data.plan}
-        activitiesByDate={data.activitiesByDate}
-        feedback={data.feedback}
-        prediction={data.prediction}
-        {settings}
-        recoveryDays={data.load?.days ?? []}
-        onWorkoutClick={handleWorkoutClick}
-        onAskCoach={askCoach}
-        onOpenRecovery={() => (view = "recovery")}
-        onGoalChange={handleGoalChange}
-      />
-      <WeekView
-        plan={data.plan}
-        bind:selected={selectedWeek}
-        activitiesByDate={data.activitiesByDate}
-        feedback={data.feedback}
-        {settings}
-        weekReviews={data.weekReviews}
-        onWorkoutClick={handleWorkoutClick}
-        onWorkoutMove={handleWorkoutMove}
-        onAddWorkout={handleAddWorkout}
-        onActivityClick={(activity) => (openActivity = activity)}
-        onReviewWeek={(week) =>
-          askCoach(
-            m.week.reviewMessage(
-              week.weekNumber,
-              fmt.date(week.startDate, "dayMonth"),
-              fmt.date(week.endDate, "dayMonth")
-            )
-          )}
-      />
-      <section class="strip">
+    {#if view === "today" || view === "week"}
+      <!-- One page on a wide screen, two tabs on a phone. -->
+      <div class="phone" class:off={view !== "today"}>
+        <TodayPhone
+          plan={data.plan}
+          planId={page.params.id ?? ""}
+          activitiesByDate={data.activitiesByDate}
+          feedback={data.feedback}
+          {settings}
+          recoveryDays={data.load?.days ?? []}
+          garminConnected={data.garminConnected}
+          onWorkoutClick={handleWorkoutClick}
+          onOpenRecovery={() => go({ overlay: "recovery" })}
+          onToggleComplete={handleToggleComplete}
+          onSaveFeedback={handleSaveFeedback}
+        />
+      </div>
+      <div class="wide">
+        <TodaySection
+          plan={data.plan}
+          activitiesByDate={data.activitiesByDate}
+          feedback={data.feedback}
+          prediction={data.prediction}
+          {settings}
+          recoveryDays={data.load?.days ?? []}
+          onWorkoutClick={handleWorkoutClick}
+          onAskCoach={askCoach}
+          onOpenRecovery={() => go({ view: "recovery" })}
+          onGoalChange={handleGoalChange}
+        />
+      </div>
+      <div class="week" class:off={view === "today"}>
+        <WeekView
+          plan={data.plan}
+          bind:selected={selectedWeek}
+          activitiesByDate={data.activitiesByDate}
+          feedback={data.feedback}
+          {settings}
+          weekReviews={data.weekReviews}
+          onWorkoutClick={handleWorkoutClick}
+          onWorkoutMove={handleWorkoutMove}
+          onAddWorkout={handleAddWorkout}
+          onActivityClick={(activity) => {
+            openActivity = activity;
+            go({ overlay: "activity" });
+          }}
+          onReviewWeek={(week) =>
+            askCoach(
+              m.week.reviewMessage(
+                week.weekNumber,
+                fmt.date(week.startDate, "dayMonth"),
+                fmt.date(week.endDate, "dayMonth")
+              )
+            )}
+        />
+      </div>
+      <section class="strip wide">
         <h2 class="title-m">{m.plan.title}</h2>
         <PhaseStrip
           plan={data.plan}
@@ -344,9 +410,10 @@
           weekReviews={data.weekReviews}
           onSelect={(n) => {
             selectedWeek = n;
-            view = "week";
+            go({ view: "week" });
           }}
         />
+        <p class="small muted">{m.plan.barHeight}</p>
         {#if data.prediction}
           <div class="prediction">
             <RacePrediction
@@ -372,8 +439,8 @@
   <CoachPanel
     planId={page.params.id ?? ""}
     request={coachRequest}
-    bind:open={coachOpen}
-    onPlanChanged={() => invalidateAll()}
+    bind:open={() => coachOpen, (open) => open !== coachOpen && go({ coach: open })}
+    onPlanChanged={() => refreshAll()}
   />
 </div>
 
@@ -381,19 +448,21 @@
   <div class="sync-pill" role="status">{m.sync.syncing}</div>
 {/if}
 
-{#if modalState}
+{#if overlay === "workout" && modalState}
   <WorkoutModal
     workout={modalState.mode === "create" ? null : modalState.workout}
     day={modalState.day}
     mode={modalState.mode}
     planId={page.params.id ?? ""}
     {settings}
-    onClose={() => (modalState = null)}
+    onClose={closeOverlay}
     onToggleComplete={handleToggleComplete}
     onSave={handleSave}
     onDelete={handleDelete}
     onMove={handleMoveFromModal}
     {planDateRange}
+    weekDates={weekDates(modalState.day.date)}
+    {moveWarnings}
     feedback={modalState.mode === "create" ? undefined : data.feedback[modalState.workout.id]}
     recordedActivities={modalState.mode === "create"
       ? []
@@ -404,17 +473,25 @@
   />
 {/if}
 
-{#if openActivity}
-  <ActivityModal activity={openActivity} {settings} onClose={() => (openActivity = null)} />
+{#if overlay === "activity" && openActivity}
+  <ActivityModal activity={openActivity} {settings} onClose={closeOverlay} />
 {/if}
 
-{#if settingsOpen}
+{#if overlay === "recovery" && data.load}
+  <Sheet title={m.recovery.title} onClose={closeOverlay}>
+    <LoadPanel load={data.load} planStartDate={data.plan.meta.planStartDate} heading={false}>
+      <RecoverySignals days={data.load.days} onAskCoach={askCoach} />
+    </LoadPanel>
+  </Sheet>
+{/if}
+
+{#if overlay === "settings"}
   <SettingsModal
     {settings}
-    onClose={() => (settingsOpen = false)}
+    onClose={closeOverlay}
     onChange={handleSettingsChange}
     onExportPlan={handleExportPlan}
-    onGarminSynced={() => invalidateAll()}
+    onGarminSynced={() => refreshAll()}
   />
 {/if}
 
@@ -422,7 +499,7 @@
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    min-height: calc(100vh - 57px);
+    min-height: calc(100dvh - 57px);
   }
   .layout.coach-open {
     grid-template-columns: minmax(0, 1fr) var(--coach-width);
@@ -436,6 +513,10 @@
     margin-inline: auto;
     min-width: 0;
     padding: var(--space-8) var(--space-8) var(--space-12);
+  }
+
+  .phone {
+    display: none;
   }
 
   .strip {
@@ -492,11 +573,21 @@
   }
   @media (max-width: 800px) {
     main {
-      gap: var(--space-8);
-      padding: var(--space-4) var(--space-4) calc(56px + var(--space-8));
+      gap: var(--space-6);
+      padding: var(--space-4) var(--space-4) calc(56px + var(--space-6));
+    }
+    .phone {
+      display: block;
+    }
+    .wide,
+    .off {
+      display: none;
+    }
+    .plan-view {
+      gap: var(--space-6);
     }
     .sync-pill {
-      bottom: calc(56px + var(--space-4));
+      bottom: calc(56px + var(--space-2));
     }
   }
 </style>

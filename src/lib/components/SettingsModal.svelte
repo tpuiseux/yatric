@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { base } from "$app/paths";
-  import { invalidateAll } from "$app/navigation";
+  import { refreshAll } from "$app/navigation";
   import { page } from "$app/state";
   import {
     type Settings,
@@ -67,11 +67,11 @@
   async function setLanguage(value: Locale) {
     await savePreference({ lang: value });
     document.documentElement.lang = value;
-    await invalidateAll();
+    await refreshAll();
   }
 
   function recalcHr(sport: "run" | "bike") {
-    localSettings[sport].hrZones = recalculateHrZones(localSettings[sport].lthr);
+    localSettings[sport].hrZones = recalculateHrZones(localSettings[sport].lthr, sport);
     save();
   }
 

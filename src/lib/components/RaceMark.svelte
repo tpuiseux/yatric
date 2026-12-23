@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { base } from "$app/paths";
-  import { invalidateAll } from "$app/navigation";
+  import { refreshAll } from "$app/navigation";
   import { formatClock } from "../activityAnalysis.js";
   import { getI18n } from "../i18n/index.js";
   import type { RecordedActivity } from "../trainingLog.js";
@@ -50,7 +50,7 @@
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? "");
       status = { text: m.race.saved, error: false };
       // The prediction is computed with the page: reload it.
-      await invalidateAll();
+      await refreshAll();
     } catch (err) {
       status = {
         text: err instanceof Error && err.message ? err.message : m.common.somethingWrong,

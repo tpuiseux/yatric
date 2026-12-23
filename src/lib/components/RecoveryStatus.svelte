@@ -9,11 +9,13 @@
    */
   interface Props {
     days: LoadDay[];
+    /** One tappable line, for the phone's first screen. */
+    row?: boolean;
     onDetails: () => void;
-    onAskCoach: (text: string) => void;
+    onAskCoach?: (text: string) => void;
   }
 
-  let { days, onDetails, onAskCoach }: Props = $props();
+  let { days, row = false, onDetails, onAskCoach }: Props = $props();
 
   const i18n = getI18n();
   const m = $derived(i18n.m);
@@ -48,35 +50,77 @@
   }
 
   function ask() {
-    onAskCoach(m.signals.coachMessage(signals.map((s) => title(s).toLowerCase()).join("; ")));
+    onAskCoach?.(m.signals.coachMessage(signals.map((s) => title(s).toLowerCase()).join("; ")));
   }
 </script>
 
-<div class="status">
-  <span class="small muted">{m.signals.morning}</span>
-  <span class="word {level}"
-    ><span class="dot" aria-hidden="true"></span>{m.signals.status[level]}</span
-  >
-  {#if signals.length}
-    <span class="reason">
-      {title(signals[0])}{#if signals.length > 1}<span class="muted"
-          >, {m.signals.andMore(signals.length - 1)}</span
-        >{/if}
-    </span>
-  {:else if level === "ok"}
-    <span class="reason muted">{m.signals.allClear}</span>
-  {/if}
+{#if row}
   {#if level !== "none"}
-    <span class="links">
-      <button class="link" onclick={onDetails}>{m.signals.details}</button>
-      {#if signals.length}
-        <button class="link" onclick={ask}>{m.signals.askCoach}</button>
-      {/if}
-    </span>
+    <button class="row {level}" onclick={onDetails}>
+      <span class="dot" aria-hidden="true"></span>
+      <span class="text">
+        <b>{m.signals.rowTitle[level]}</b>
+        <span class="small muted">{signals.length ? title(signals[0]) : m.signals.allClear}</span>
+      </span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+    </button>
   {/if}
-</div>
+{:else}
+  <div class="status">
+    <span class="small muted">{m.signals.morning}</span>
+    <span class="word {level}"
+      ><span class="dot" aria-hidden="true"></span>{m.signals.status[level]}</span
+    >
+    {#if signals.length}
+      <span class="reason">
+        {title(signals[0])}{#if signals.length > 1}<span class="muted"
+            >, {m.signals.andMore(signals.length - 1)}</span
+          >{/if}
+      </span>
+    {:else if level === "ok"}
+      <span class="reason muted">{m.signals.allClear}</span>
+    {/if}
+    {#if level !== "none"}
+      <span class="links">
+        <button class="link" onclick={onDetails}>{m.signals.details}</button>
+        {#if signals.length}
+          <button class="link" onclick={ask}>{m.signals.askCoach}</button>
+        {/if}
+      </span>
+    {/if}
+  </div>
+{/if}
 
 <style>
+  .row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 64px;
+    padding: var(--space-2) 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+  }
+  .text {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .row svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   .status {
     display: flex;
     flex-direction: column;
@@ -104,13 +148,13 @@
   .warn .dot {
     background: var(--z3);
   }
-  .warn {
+  .word.warn {
     color: var(--warning);
   }
   .red .dot {
     background: var(--danger);
   }
-  .red {
+  .word.red {
     color: var(--danger);
   }
   .none {

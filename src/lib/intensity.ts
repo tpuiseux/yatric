@@ -43,8 +43,20 @@ function clampZone(n: number): Intensity {
   return `z${z}` as Intensity;
 }
 
+/** Pace codes plans use: Daniels' own, steady (S) and marathon pace (AM in French). */
+const BY_PACE: Record<string, Intensity> = {
+  E: "z2",
+  S: "z3",
+  M: "z3",
+  MP: "z3",
+  AM: "z3",
+  T: "z4",
+  I: "z5",
+  R: "z5",
+};
+
 /** The zone of one step of a structured workout. */
-function stepZone(step: WorkoutStep): Intensity {
+function stepZone(step: WorkoutStep, thresholdPace?: number): Intensity {
   if (step.type === "recovery" || step.type === "rest") return "z1";
   const i: IntensityTarget = step.intensity;
   const mid =
@@ -62,9 +74,10 @@ function stepZone(step: WorkoutStep): Intensity {
       return mid < 56 ? "z1" : mid < 76 ? "z2" : mid < 91 ? "z3" : mid < 106 ? "z4" : "z5";
     case "pace_zone": {
       const code = (i.description ?? "").trim().toUpperCase();
-      const byCode: Record<string, Intensity> = { E: "z2", M: "z3", T: "z4", I: "z5", R: "z5" };
-      if (byCode[code]) return byCode[code];
-      return step.type === "work" ? "z4" : "z2";
+      if (BY_PACE[code]) return BY_PACE[code];
+      if (step.type !== "work") return "z2";
+      // Race pace: tempo for a marathon, threshold or so for a 10K.
+      return thresholdPace && i.valueLow && i.valueHigh && mid > thresholdPace * 1.03 ? "z3" : "z4";
     }
     case "css_offset":
       return mid >= 10 ? "z2" : mid >= 0 ? "z3" : "z5";
@@ -106,12 +119,18 @@ export interface ProfileStep {
   round?: [number, number];
 }
 
-/** The workout as a row of steps the watch will run, repeats unrolled. */
-export function workoutProfile(structure: StructuredWorkout | undefined): ProfileStep[] {
+/**
+ * The workout as a row of steps the watch will run, repeats unrolled. With a
+ * run's threshold pace (s/km), race-pace steps get the zone they fall in.
+ */
+export function workoutProfile(
+  structure: StructuredWorkout | undefined,
+  thresholdPace?: number
+): ProfileStep[] {
   if (!structure) return [];
   const out: ProfileStep[] = [];
   const add = (step: WorkoutStep, round?: [number, number]) =>
-    out.push({ zone: stepZone(step), seconds: stepSeconds(step), step, round });
+    out.push({ zone: stepZone(step, thresholdPace), seconds: stepSeconds(step), step, round });
   for (const step of structure.warmup ?? []) add(step);
   for (const item of structure.main ?? []) {
     if ("repeats" in item) {
@@ -124,4 +143,20 @@ export function workoutProfile(structure: StructuredWorkout | undefined): Profil
   }
   for (const step of structure.cooldown ?? []) add(step);
   return out.filter((s) => s.seconds > 0);
+}
+
+/** Minutes at marathon pace or faster that make a long run a hard session. */
+const HARD_LONG_RUN_MINUTES = 15;
+
+/** The zone of a long run's faster blocks, when there's enough of them to make it hard. */
+export function longRunFastZone(
+  workout: Pick<Workout, "sport" | "type" | "structure">,
+  thresholdPace?: number
+): Intensity | null {
+  if (workout.sport !== "run" || workout.type !== "long") return null;
+  const fast = workoutProfile(workout.structure, thresholdPace).filter((s) =>
+    ["z3", "z4", "z5"].includes(s.zone)
+  );
+  const seconds = fast.reduce((sum, s) => sum + s.seconds, 0);
+  return seconds >= HARD_LONG_RUN_MINUTES * 60 ? fast[fast.length - 1].zone : null;
 }

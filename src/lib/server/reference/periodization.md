@@ -7,7 +7,7 @@ Divide the training period into phases:
 ### 1. Base Phase (40-50% of available time)
 
 - Build aerobic capacity
-- Increase volume gradually (max 10% per week)
+- Increase volume gradually (see Progressive Overload)
 - Mostly Zone 2 (conversational pace)
 - Focus on technique, especially in swimming
 
@@ -26,8 +26,8 @@ Divide the training period into phases:
 
 ### 4. Taper (1-3 weeks depending on event)
 
-- Significant volume reduction (40-60%)
-- Maintain some intensity
+- Cut volume progressively by 41-60%, over 3 weeks at most
+- Keep the intensity and the number of sessions
 - Focus on rest, nutrition, mental prep
 
 ---
@@ -37,8 +37,8 @@ Divide the training period into phases:
 ### Principles (more important than specific days)
 
 1. **Separate hard days** - 48hr between quality sessions in the same sport
-2. **No same sport back-to-back** - Spread swim/bike/run across the week (no swim Mon + swim Tue)
-3. **Respect long session recovery** - Easy day after long rides/runs
+2. **Triathlon: spread the sports** - Swim/bike/run across the week rather than the same one two days running, when the days allow. A runner's easy days do follow each other
+3. **Respect long sessions** - An easy day before and after long rides/runs (an easy long ride then an easy long run is fine)
 4. **Consistent weekly structure** - Same sports on same days each week helps athletes plan
 5. **Include doubles strategically** - AM/PM splits for time efficiency or brick practice
 
@@ -71,16 +71,16 @@ Divide the training period into phases:
 |-----|-----------|-----------|
 | Mon | Easy swim or rest | - |
 | Tue | Bike (sweet spot) | - |
-| Wed | Run (tempo) | Strength |
-| Thu | Swim (threshold) | - |
+| Wed | Swim (easy) | Strength |
+| Thu | Run (tempo) | - |
 | Fri | Rest or easy spin | - |
 | Sat | Bike (long) | Run (brick) |
 | Sun | Run (long) | - |
 
 ### Avoid These Patterns
 
-- ❌ Same sport on consecutive days (swim Mon + swim Tue, run Thu + run Fri)
-- ❌ Quality run day after long ride (insufficient recovery)
+- ❌ Hard sessions on consecutive days, whatever the sport
+- ❌ A hard session the day before or after a long one
 - ❌ Two threshold sessions in same sport within 48hr
 - ❌ Long sessions back-to-back without one being easy
 
@@ -88,16 +88,19 @@ Divide the training period into phases:
 
 ## Progressive Overload
 
-**The 10% Rule**: Increase weekly volume by no more than 10% per week—**for athletes building new fitness**.
+**Two limits, both checked by the app:**
+
+- **The longest run**: no more than 10% (or 10 minutes, on short ones) longer than the longest run of the last 30 days. This is the one with evidence behind it: past it, overuse injuries rose in a study of 5,205 runners (BJSM 2025).
+- **The week**: a new weekly high stays within ~10% of the biggest of the 4 weeks before. A rule of thumb.
 
 ### Adjust Progression Based on Athletic Foundation
 
-| Foundation Level             | Progression Rate        | Rationale                            |
-| ---------------------------- | ----------------------- | ------------------------------------ |
-| True beginner                | 5-10% per week          | Everything is new; high injury risk  |
-| Some experience (1-2 years)  | 10% per week            | Standard progression                 |
-| Strong foundation, returning | 10-15% per week         | Body remembers; rebuilding is faster |
-| Recent high fitness          | Maintain or small build | Already fit; focus on specificity    |
+| Foundation Level             | Progression Rate        | Rationale                           |
+| ---------------------------- | ----------------------- | ----------------------------------- |
+| True beginner                | 5-10% per week          | Everything is new; high injury risk |
+| Some experience (1-2 years)  | 10% per week            | Standard progression                |
+| Strong foundation, returning | 10% per week, up to 15% | Say why in the assessment           |
+| Recent high fitness          | Maintain or small build | Already fit; focus on specificity   |
 
 **Example**: An Ironman finisher who took 3 months off can progress faster than a beginner. Their muscles, tendons, and cardiovascular system have adapted before. Where a beginner might take 20 weeks to reach 10-hour training weeks, someone rebuilding might get there in 10-12 weeks.
 
@@ -105,7 +108,7 @@ Divide the training period into phases:
 
 ### 3:1 or 4:1 Loading
 
-- 3 weeks building load, 1 week recovery (reduce volume 30-40%)
+- 3 weeks building load, 1 week recovery (cut volume by 25-40%)
 - Or 2 weeks building, 1 week recovery for older/injury-prone athletes
 - Athletes rebuilding can often handle 3:1; beginners may need 2:1
 
@@ -122,10 +125,10 @@ Week 5:  20km
 Week 6:  22km
 Week 7:  24km
 Week 8:  16km (recovery)
-...continue to 32-35km peak
+...continue to a 28-32km peak, 3 hours at most
 ```
 
-Never increase the long session by more than 2-3km (running) or 15-20km (cycling) per week.
+Lengthen the long run by 10% (or 10 minutes) at most over the longest of the last 30 days, the long ride by 15-20km per week.
 
 ---
 
@@ -204,7 +207,7 @@ Never increase the long session by more than 2-3km (running) or 15-20km (cycling
 
 - 5-6 running days
 - 60-90km per week for experienced runners
-- One long run (28-35km)
+- One long run (28-32km, 3 hours at most)
 - One quality session (tempo or intervals)
 - One medium-long run (18-22km)
 - Remaining runs easy

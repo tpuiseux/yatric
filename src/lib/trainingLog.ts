@@ -45,6 +45,9 @@ export interface WorkoutFeedback {
   updatedAt: string;
 }
 
+/** What the athlete fills in. */
+export type FeedbackDraft = Omit<WorkoutFeedback, "workoutId" | "updatedAt">;
+
 // Recorded activities use Strava-style sport types (see SPORT_TYPE_MAP in
 // garmin-bridge/sync_activities.py); the plan uses its own Sport values.
 const ACTIVITY_SPORTS: Record<string, Sport> = {

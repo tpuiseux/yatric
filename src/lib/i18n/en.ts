@@ -64,6 +64,7 @@ export const en = {
 
   nav: {
     allPlans: "All plans",
+    today: "Today",
     week: "Week",
     plan: "Plan",
     recovery: "Recovery",
@@ -94,9 +95,11 @@ export const en = {
     heading: (date: string) => `Today, ${date}`,
     title: "Today",
     rest: "Rest",
-    restDay: "Nothing planned today.",
     beforePlan: (date: string) => `The plan starts on ${date}.`,
     afterPlan: "Race day is behind you.",
+    tomorrow: "Tomorrow",
+    done: "Session done",
+    restThen: (when: string) => `Rest today. ${when}:`,
   },
 
   prediction: {
@@ -111,12 +114,13 @@ export const en = {
     gapBehind: (gap: string) => `+${gap} on the goal`,
     gapAhead: (gap: string) => `−${gap} under the goal`,
     gapOnTarget: "On the goal",
+    goalLabel: "Goal",
     goalShort: (time: string) => `Goal ${time}`,
     setGoal: "Set a goal",
     editGoal: "Change the goal time",
     goalInput: "Goal time (h:mm:ss)",
     goalInvalid: "Enter a time like 3:30:00.",
-    goalAdapts: "The plan's paces move with the goal.",
+    goalAdapts: "Only race pace moves with the goal, the others follow your fitness.",
     faster: (gap: string, since: string) => `${gap} faster since ${since}`,
     slower: (gap: string, since: string) => `${gap} slower since ${since}`,
     steady: (since: string) => `Steady since ${since}`,
@@ -174,6 +178,7 @@ export const en = {
     askCoach: "Ask the coach",
     morning: "Recovery this morning",
     status: { ok: "Good", warn: "Watch it", red: "Rest advised", none: "No data yet" },
+    rowTitle: { ok: "Good recovery", warn: "Watch your recovery", red: "Rest advised" },
     andMore: (n: number) => `and ${n} more`,
     details: "Details",
     allClear: "Nothing worth flagging.",
@@ -183,7 +188,6 @@ export const en = {
 
   week: {
     title: (week: number) => `Week ${week}`,
-    titleWithPhase: (phase: string, week: number) => `${phase}, week ${week}`,
     thisWeek: "This week",
     previous: "Previous week",
     next: "Next week",
@@ -208,6 +212,7 @@ export const en = {
     },
     coachNote: "Coach's note",
     focus: "Focus",
+    reviewTitle: "Week review",
     review: "Review with the coach",
     stats: {
       sessions: "Sessions",
@@ -222,7 +227,6 @@ export const en = {
     rest: "Rest",
     addWorkout: "Add a session",
     notInPlan: "Not in the plan",
-    earlier: "Earlier this week",
     days: "Days of the week",
   },
 
@@ -244,6 +248,7 @@ export const en = {
     done: "Sessions done",
     weekBar: (week: number, planned: string, done: string) =>
       `Week ${week}: ${planned} planned, ${done} done`,
+    barHeight: "Bar height: training time, race not included.",
     noPhases: "This plan has no phases.",
     prediction: "Race prediction",
     raceStrategy: "Race day",
@@ -263,8 +268,23 @@ export const en = {
       `Week ${p.week}: every day carries about the same load (monotony ${p.value}, keep it under ${p.limit}). Make the easy days easier or add a rest day.`,
     long_run_share: (p: { week: number; name: string; pct: number; limit: number }) =>
       `Week ${p.week}: "${p.name}" is ${p.pct}% of the week's running (keep it under ${p.limit}%).`,
+    long_run_spike: (p: {
+      week: number;
+      name: string;
+      duration: string;
+      pct: number;
+      before: string;
+      limit: number;
+    }) =>
+      `Week ${p.week}: "${p.name}" lasts ${p.duration}, ${p.pct}% more than your longest run of the 30 days before (${p.before}). Lengthen it by ${p.limit}% at most.`,
+    no_recovery_week: (p: { week: number; count: number }) =>
+      `Week ${p.week}: ${p.count} weeks in a row without a lighter one. Cut one of them by 25-40%.`,
+    no_taper: (p: { week: number; hours: string; pct: number; biggest: string }) =>
+      `Week ${p.week}: ${p.hours} in the 6 days before the race, ${p.pct}% of the biggest of the 4 weeks before (${p.biggest}). Cut volume by 41-60%.`,
+    too_much_quality: (p: { week: number; count: number; limit: number }) =>
+      `Week ${p.week}: ${p.count} hard runs. Keep it to ${p.limit} at most.`,
     consecutive_quality: (p: { a: string; b: string; dates: string }) =>
-      `"${p.a}" and "${p.b}" are hard sessions ${p.dates}. Put an easy day between them.`,
+      `"${p.a}" and "${p.b}" are demanding sessions ${p.dates}. Put an easy day between them.`,
     sameDay: (date: string) => `both on ${date}`,
     twoDays: (a: string, b: string) => `on ${a} and ${b}`,
     quality_after_red: (p: { name: string; date: string }) =>
@@ -406,17 +426,18 @@ export const en = {
       "Warm-up: 10 min easy\nMain: 4 × 1 km at threshold\nCool-down: 10 min easy",
     moveTo: "Move to",
     move: "Move",
+    moveAnyway: "Move anyway",
+    otherDate: "Another date",
+    date: "Date",
+    more: "More actions",
     sendToWatch: "Send to watch",
     sending: "Sending to Garmin…",
     sent: "Sent to Garmin Connect.",
     sendFailed: "Garmin didn't take the session. Try again.",
     export: "Export",
     exportZwo: "Zwift (.zwo)",
-    exportZwoHint: "For Zwift indoor training",
     exportFit: "Garmin (.fit)",
-    exportFitHint: "For Garmin Connect",
     exportMrc: "ERG/MRC (.mrc)",
-    exportMrcHint: "For TrainerRoad and others",
     exporting: "Exporting…",
     downloaded: (file: string) => `Downloaded ${file}`,
     exportFailed: "Export failed.",
@@ -719,7 +740,14 @@ export const en = {
     otherSportsPlaceholder: "Badminton once or twice a week",
     notes: "Anything else",
     notesPlaceholder: "Travel, a race on the way, how you like to train",
-    preferences: "Preferences",
+    stepOf: (n: number, of: number) => `Step ${n} of ${of}`,
+    next: "Continue",
+    back: "Back",
+    recap: "To recap",
+    moreDetails: "More details (optional)",
+    goalByCoach: "Up to the coach",
+    tooSoon: (km: string, weeks: number) =>
+      `From a ${km} km long run, allow about ${weeks} weeks for this distance. Pick a later race or a shorter one.`,
     units: "Units",
     kilometres: "Kilometres",
     miles: "Miles",

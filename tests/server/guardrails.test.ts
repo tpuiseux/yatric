@@ -111,6 +111,74 @@ describe("checkWeeks", () => {
     expect(checkWeeks([same], ctx).map((f) => f.rule)).toContain("monotony");
   });
 
+  const rules = (weeks: TrainingWeek[], c: GuardrailContext = ctx) =>
+    checkWeeks(weeks, c).map((f) => `${f.rule}@${f.weekNumber}`);
+  const long = (minutes: number, fastMinutes = 0): Session[] => {
+    const block = (value: number, description: string) => ({
+      type: "work" as const,
+      duration: { unit: "minutes" as const, value },
+      intensity: { unit: "pace_zone" as const, value: 0, description },
+    });
+    const main = [block(minutes - fastMinutes, "E")];
+    if (fastMinutes) main.push(block(fastMinutes, "RP"));
+    return [{ minutes, type: "long", name: "Long", structure: { main } }];
+  };
+
+  it("measures the first week against what the athlete says they run", () => {
+    const baseline = { weeklyMinutes: 90, longestRunMinutes: 40 };
+    expect(rules([steady(1, "2026-01-05", 90)])).toEqual([]);
+    expect(rules([steady(1, "2026-01-05", 90)], { ...ctx, baseline })).toEqual([
+      "volume_jump@1",
+      "long_run_spike@1",
+    ]);
+  });
+
+  it("flags a run over 10% longer than the longest of 30 days, recorded or planned", () => {
+    // Same weekly volume, longer long run.
+    const second = week(2, "2026-01-12", { 1: easy(50), 3: easy(40), 4: easy(40), 6: easy(110) });
+    expect(rules([steady(1, "2026-01-05", 90), second])).toEqual(["long_run_spike@2"]);
+    const ran = { ...ctx, today: "2026-01-12", actualLongestRun: { "2026-01-08": 105 } };
+    expect(rules([steady(1, "2026-01-05", 90), second], ran)).toEqual([]);
+    // Skipped: what was planned doesn't count.
+    const skipped = { ...ran, actualLongestRun: { "2026-01-08": 60 } };
+    expect(rules([steady(1, "2026-01-05", 90), second], skipped)).toEqual(["long_run_spike@2"]);
+  });
+
+  it("flags a fifth week in a row without a lighter one", () => {
+    const start = (n: number) => addDays("2026-01-05", 7 * (n - 1));
+    const build = [1, 2, 3, 4, 5, 6].map((n) => steady(n, start(n)));
+    expect(rules(build)).toEqual(["no_recovery_week@5"]);
+    build[3] = week(4, start(4), { 1: easy(40), 3: easy(40), 6: easy(70) });
+    expect(rules(build)).toEqual([]);
+  });
+
+  it("wants a taper before the plan's race, and only that one", () => {
+    const race: Session[] = [{ minutes: 200, sport: "race", type: "race", name: "Race" }];
+    const full = week(2, "2026-01-12", { 1: easy(60), 2: easy(60), 4: easy(60), 6: race });
+    const weeks = [steady(1, "2026-01-05"), full];
+    expect(rules(weeks, { ...ctx, raceDate: "2026-01-18" })).toEqual(["no_taper@2"]);
+    expect(rules(weeks, { ...ctx, raceDate: "2026-03-01" })).toEqual([]);
+    weeks[1] = week(2, "2026-01-12", { 1: easy(60), 4: easy(40), 6: race });
+    expect(rules(weeks, { ...ctx, raceDate: "2026-01-18" })).toEqual([]);
+  });
+
+  it("counts a long run with race-pace blocks as hard, and keeps long runs apart from hard ones", () => {
+    const w = (d5: Session[], d6: Session[]) =>
+      week(1, "2026-01-05", { 1: hard(60), 3: hard(50), 5: d5, 6: d6 });
+    expect(rules([w(easy(40), long(100))])).toEqual([]);
+    expect(rules([w([], long(100, 40))])).toEqual([]);
+    expect(rules([w(hard(40), long(100))])).toEqual(["consecutive_quality@1"]);
+    expect(rules([w(hard(40), long(100, 40))])).toEqual([
+      "too_much_quality@1",
+      "consecutive_quality@1",
+    ]);
+    // An easy long ride then an easy long run: a triathlete's weekend.
+    const ride: Session[] = [{ minutes: 150, sport: "bike", type: "long", name: "Ride" }];
+    expect(
+      rules([week(1, "2026-01-05", { 1: easy(50), 3: easy(50), 5: ride, 6: long(90) })])
+    ).toEqual([]);
+  });
+
   it("blocks a hard session on a red day or the day after, from today on", () => {
     const weeks = [week(1, "2026-01-05", { 0: hard(60), 2: hard(60), 3: hard(60) })];
     const red = { ...ctx, today: "2026-01-06", redDays: ["2026-01-06"] };
@@ -126,6 +194,9 @@ describe("newFindings", () => {
     const same = checkWeeks([steady(1, "2026-01-05", 90), steady(2, "2026-01-12", 140)], ctx);
     const worse = checkWeeks([steady(1, "2026-01-05", 90), steady(2, "2026-01-12", 150)], ctx);
     expect(newFindings(before, same)).toEqual([]);
-    expect(newFindings(before, worse).map((f) => f.rule)).toEqual(["volume_jump"]);
+    expect(newFindings(before, worse).map((f) => f.rule)).toEqual([
+      "volume_jump",
+      "long_run_spike",
+    ]);
   });
 });

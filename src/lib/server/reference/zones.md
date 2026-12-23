@@ -10,15 +10,19 @@ LTHR is the heart rate at lactate threshold—the intensity you could sustain fo
 
 | Zone | Name          | % of LTHR | Purpose                                | Feel                               |
 | ---- | ------------- | --------- | -------------------------------------- | ---------------------------------- |
-| 1    | Recovery      | < 81%     | Active recovery, warm-up/cool-down     | Very easy, could talk indefinitely |
-| 2    | Aerobic       | 81-89%    | Aerobic base building, fat oxidation   | Easy, full conversations           |
-| 3    | Tempo         | 90-93%    | Muscular endurance, aerobic capacity   | Moderate, sentences only           |
-| 4    | Sub-threshold | 94-99%    | Lactate tolerance, threshold extension | Hard, few words at a time          |
+| 1    | Recovery      | < 85%     | Active recovery, warm-up/cool-down     | Very easy, could talk indefinitely |
+| 2    | Aerobic       | 85-89%    | Aerobic base building, fat oxidation   | Easy, full conversations           |
+| 3    | Tempo         | 90-94%    | Muscular endurance, aerobic capacity   | Moderate, sentences only           |
+| 4    | Sub-threshold | 95-99%    | Lactate tolerance, threshold extension | Hard, few words at a time          |
 | 5a   | Threshold     | 100-102%  | Lactate threshold improvement          | Very hard, race effort for 60min   |
 | 5b   | VO2max        | 103-106%  | VO2max development                     | Extremely hard, 3-8min max         |
 | 5c   | Anaerobic     | > 106%    | Neuromuscular power, speed             | Max effort, < 3min                 |
 
+Easy runs sit in zones 1 and 2: there is no lower limit to respect.
+
 ### Cycling LTHR/Power Zones
+
+The bike's heart-rate zones start lower than running's: never copy one sport's onto the other.
 
 | Zone | Name          | % of LTHR | % of FTP | Purpose             |
 | ---- | ------------- | --------- | -------- | ------------------- |
@@ -97,7 +101,7 @@ For athletes with known race times:
 
 **Pace Estimation from Threshold:**
 
-- Easy pace: Threshold + 50-70 sec/km
+- Easy pace: Threshold + 60-90 sec/km
 - Marathon pace: Threshold + 15-25 sec/km
 - Interval pace: Threshold - 15-20 sec/km
 - Repetition pace: Threshold - 25-35 sec/km
@@ -106,7 +110,7 @@ For athletes with known race times:
 
 ## Reconciling the Zone Systems
 
-This skill describes running intensity three overlapping ways: the Friel HR zones above, the
+This reference describes running intensity three overlapping ways: the Friel HR zones above, the
 Daniels/VDOT pace zones above, and the letter-coded pace zones in `road-race-periodization.md`
 (E, LR, S, T, I, R, RP). They describe the same physiology — use this table to translate between
 them rather than mixing labels from different systems within one plan:
