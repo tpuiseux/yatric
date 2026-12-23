@@ -7,6 +7,7 @@ import {
   movingSpeed,
   smoothByTime,
   timeInZones,
+  typeClock,
   zoneIndex,
 } from "../../src/lib/activityAnalysis.js";
 
@@ -93,5 +94,20 @@ describe("downsampleIndices", () => {
   it("keeps the ends and spreads the rest", () => {
     const idx = downsampleIndices(1000, 5);
     expect(idx).toEqual([0, 250, 500, 749, 999]);
+  });
+});
+
+describe("typeClock", () => {
+  it("places the colons a phone's number pad doesn't have", () => {
+    expect(["1", "13", "130", "1300", "13000"].map(typeClock)).toEqual([
+      "1",
+      "13",
+      "1:30",
+      "13:00",
+      "1:30:00",
+    ]);
+    expect(typeClock("1:30:00")).toBe("1:30:00");
+    expect(typeClock("1h30")).toBe("1:30");
+    expect(typeClock("")).toBe("");
   });
 });

@@ -141,6 +141,17 @@ export function formatClock(seconds: number): string {
 }
 
 /**
+ * A time as it's typed: "13000" -> "1:30:00". A phone's number pad has no
+ * colon, so they're placed from the right.
+ */
+export function typeClock(text: string): string {
+  return text
+    .replace(/\D/g, "")
+    .slice(0, 6)
+    .replace(/\B(?=(\d{2})+$)/g, ":");
+}
+
+/**
  * Centred moving average over a time window, skipping nulls. GPS speed
  * jumps around second to second; a ~30 s window shows the pace the athlete
  * actually held without hiding a 200 m repeat. Points with no value of

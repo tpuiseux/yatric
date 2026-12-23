@@ -124,7 +124,7 @@
 <style>
   .bar {
     position: sticky;
-    top: 0;
+    top: var(--safe-top);
     z-index: 30;
     display: flex;
     align-items: center;
@@ -223,7 +223,7 @@
       z-index: 40;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+      padding-bottom: var(--safe-bottom);
       border-top: 1px solid var(--line);
       background: var(--sheet);
     }

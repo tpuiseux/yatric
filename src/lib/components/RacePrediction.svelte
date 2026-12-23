@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Estimate, RacePrediction } from "../racePrediction.js";
   import type { Settings } from "../settings.js";
-  import { formatClock, formatSpeed, speedDisplay } from "../activityAnalysis.js";
+  import { formatClock, formatSpeed, speedDisplay, typeClock } from "../activityAnalysis.js";
   import { getI18n } from "../i18n/index.js";
 
   /**
@@ -129,7 +129,7 @@
 
   /** "3:30:00" -> 12600. Two fields are h:mm from a half marathon up, mm:ss below. */
   function parseGoal(text: string): number | null {
-    const parts = text.trim().split(/[:h']/).filter(Boolean).map(Number);
+    const parts = text.split(":").map(Number);
     if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isInteger(n) || n < 0)) {
       return null;
     }
@@ -167,17 +167,20 @@
     <form class="goal-form" onsubmit={saveGoal}>
       <!-- svelte-ignore a11y_autofocus -->
       <input
-        class="num"
-        bind:value={draft}
+        class="input num"
+        bind:value={() => draft, (text) => (draft = typeClock(text))}
         aria-label={m.prediction.goalInput}
         placeholder={distance >= 21000 ? "3:30:00" : "45:00"}
         aria-invalid={invalid}
         inputmode="numeric"
         autofocus
+        onfocus={(e) => e.currentTarget.select()}
         onkeydown={(e) => e.key === "Escape" && (editing = false)}
       />
-      <button type="submit" disabled={saving}>{saving ? m.common.saving : m.common.save}</button>
-      <button type="button" class="ghost" onclick={() => (editing = false)}
+      <button type="submit" class="btn btn-sm btn-primary" disabled={saving}
+        >{saving ? m.common.saving : m.common.save}</button
+      >
+      <button type="button" class="btn btn-sm btn-ghost" onclick={() => (editing = false)}
         >{m.common.cancel}</button
       >
       <span class="hint" class:error={invalid}>
@@ -381,11 +384,7 @@
     gap: var(--space-1) var(--space-2);
   }
   .goal-form input {
-    width: 9ch;
-    font-size: 14px;
-  }
-  .goal-form .ghost {
-    background: none;
+    width: 12ch;
   }
   .hint {
     flex-basis: 100%;

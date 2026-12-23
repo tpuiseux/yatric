@@ -386,10 +386,10 @@
   }
   .coach {
     position: sticky;
-    top: 57px;
+    top: calc(57px + var(--safe-top));
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - 57px);
+    height: calc(100dvh - 57px - var(--safe-top));
     border-left: 1px solid var(--line);
     background: var(--paper);
   }
@@ -554,9 +554,10 @@
   @media (max-width: 1200px) {
     .coach {
       position: fixed;
-      top: 57px;
+      top: calc(57px + var(--safe-top));
       right: 0;
       bottom: 0;
+      padding: 0 var(--safe-right) var(--safe-bottom) 0;
       z-index: 35;
       width: min(var(--coach-width), 100vw);
       height: auto;
@@ -567,7 +568,8 @@
     .coach {
       left: 0;
       width: auto;
-      bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(56px + var(--safe-bottom));
+      padding: 0;
       border-left: 0;
       box-shadow: none;
     }

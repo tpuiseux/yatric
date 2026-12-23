@@ -79,6 +79,7 @@
     height: 100dvh;
     max-height: none;
     margin: 0 0 0 auto;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
     border: 0;
     background: var(--sheet);
     color: var(--ink);
@@ -135,7 +136,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-4) var(--space-8) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-4) var(--space-8) var(--space-4);
     border-top: 1px solid var(--line);
   }
 
@@ -145,6 +146,7 @@
       height: fit-content;
       max-height: 92dvh;
       margin: auto 0 0;
+      padding-top: 0;
       border-radius: 16px 16px 0 0;
       animation-name: rise;
     }
