@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- Installable as a home-screen app (PWA). URLs in the manifest are
          relative to it, so they follow paths.base without being rewritten. -->
     <link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
@@ -13,8 +13,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Yatric" />
-    <!-- Opaque black status bar: content starts below it, so no safe-area
-         padding is needed (black-translucent would draw under it). -->
+    <!-- viewport-fit=cover (above) is what makes iOS report the home
+         indicator's height; global.css keeps the page clear of the edges. -->
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     %sveltekit.head%
   </head>

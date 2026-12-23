@@ -97,9 +97,8 @@
   .bars,
   .phases {
     display: grid;
-    grid-template-columns: repeat(var(--weeks), minmax(28px, 1fr));
+    grid-template-columns: repeat(var(--weeks), minmax(16px, 1fr));
     gap: var(--space-1);
-    min-width: calc(var(--weeks) * 32px);
   }
   .bars {
     align-items: end;
@@ -154,6 +153,13 @@
   }
   .phases {
     margin-top: var(--space-2);
+  }
+  /* 20 weeks fit across a phone; a longer plan scrolls. */
+  @media (max-width: 800px) {
+    .bars,
+    .phases {
+      column-gap: 2px;
+    }
   }
   .phases span {
     padding-top: var(--space-1);

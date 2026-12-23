@@ -499,7 +499,7 @@
   .layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    min-height: calc(100dvh - 57px);
+    min-height: calc(100dvh - 57px - var(--safe-top) - var(--safe-bottom));
   }
   .layout.coach-open {
     grid-template-columns: minmax(0, 1fr) var(--coach-width);
@@ -587,7 +587,7 @@
       gap: var(--space-6);
     }
     .sync-pill {
-      bottom: calc(56px + var(--space-2));
+      bottom: calc(56px + var(--space-2) + var(--safe-bottom));
     }
   }
 </style>

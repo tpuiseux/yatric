@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { base } from "$app/paths";
   import { refreshAll } from "$app/navigation";
-  import { formatClock } from "../activityAnalysis.js";
+  import { formatClock, typeClock } from "../activityAnalysis.js";
   import { getI18n } from "../i18n/index.js";
   import type { RecordedActivity } from "../trainingLog.js";
 
@@ -73,7 +73,7 @@
         {m.race.official}
         <input
           class="input num"
-          bind:value={official}
+          bind:value={() => official, (text) => (official = typeClock(text))}
           placeholder={activity.movingSeconds ? formatClock(activity.movingSeconds) : "45:00"}
           inputmode="numeric"
         />

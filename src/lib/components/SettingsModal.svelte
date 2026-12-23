@@ -458,7 +458,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: var(--space-4);
+    padding: calc(var(--space-4) + var(--safe-top)) var(--space-4)
+      calc(var(--space-4) + var(--safe-bottom));
     background: rgba(15, 17, 21, 0.32);
   }
   .sheet {
