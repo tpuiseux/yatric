@@ -758,7 +758,6 @@
     font-size: 20px;
     line-height: 24px;
     font-weight: 700;
-    font-variation-settings: "wdth" 80;
     font-variant-numeric: tabular-nums;
     color: var(--ink);
     white-space: nowrap;

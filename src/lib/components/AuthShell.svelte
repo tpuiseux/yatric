@@ -124,11 +124,9 @@
     overflow: hidden;
   }
   .number {
-    font-size: min(38vw, 520px);
+    font-size: min(28vw, 440px);
     line-height: 0.8;
     font-weight: 820;
-    font-variation-settings: "wdth" 62;
-    letter-spacing: -0.03em;
     color: var(--paper);
   }
   .tagline {

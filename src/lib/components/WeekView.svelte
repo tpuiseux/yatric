@@ -422,7 +422,6 @@
     font-size: 18px;
     line-height: 22px;
     font-weight: 700;
-    font-variation-settings: "wdth" 80;
     font-variant-numeric: tabular-nums;
   }
   .of {

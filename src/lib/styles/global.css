@@ -1,10 +1,11 @@
 /*
  * Yatric's design system, from the "Yatric" design system artifact
- * (tokens.json + components/bundle.css): the race-bib direction. Dark by
+ * (tokens.json + components/bundle.css): the race-bib layout, in the lake
+ * colours and Gabarito chosen on 2026-12-24. Dark by
  * default (lib/preferences.ts); light on request, or following the system
  * with data-theme="system".
  */
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/gabarito";
 
 *,
 *::before,
@@ -18,118 +19,118 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --paper: #f3f4f0;
-  --sheet: #ffffff;
-  --sunk: #e9ebe5;
-  --line: #d9dcd4;
-  --line-strong: #868b83;
-  --ink: #16181d;
-  --ink-muted: #575c66;
-  --signal: #2638d9;
-  --signal-soft: #e4e7fc;
-  --on-signal: #ffffff;
+  --paper: #deebea;
+  --sheet: #f5fbfa;
+  --sunk: #d0e1e0;
+  --line: #b5cdcd;
+  --line-strong: #5c7f86;
+  --ink: #0a2b33;
+  --ink-muted: #3b5a61;
+  --signal: #0f5f69;
+  --signal-soft: #c5e2e1;
+  --on-signal: #f5fbfa;
 
   /* Intensity, calmest to hardest, and the race itself. */
-  --z1: #dadfe4;
-  --z2: #a7b6c2;
-  --z3: #f3b940;
-  --z4: #ec7a32;
-  --z5: #cf3a2c;
-  --on-z1: #16181d;
-  --on-z2: #16181d;
-  --on-z3: #16181d;
-  --on-z4: #16181d;
-  --on-z5: #ffffff;
-  --race: #16181d;
-  --on-race: #ffffff;
+  --z1: #bdd5d5;
+  --z2: #8dbec0;
+  --z3: #4fa6ad;
+  --z4: #ffb02e;
+  --z5: #ff6f4b;
+  --on-z1: #0a2b33;
+  --on-z2: #0a2b33;
+  --on-z3: #0a2b33;
+  --on-z4: #0a2b33;
+  --on-z5: #0a2b33;
+  --race: #0a2b33;
+  --on-race: #f5fbfa;
 
-  --danger: #b42318;
-  --danger-soft: #fce9e7;
-  --warning: #8f5400;
-  --warning-soft: #fdf1dc;
-  --success: #1e7a4a;
-  --success-soft: #e3f3ea;
+  --danger: #a32a14;
+  --danger-soft: #fbdfd7;
+  --warning: #744a00;
+  --warning-soft: #fdebc4;
+  --success: #12603f;
+  --success-soft: #cdebdc;
 
   /* Heart rate in the activity charts. */
-  --hr: #cf3a2c;
+  --hr: #d1452a;
 
-  --shadow-float: 0 12px 32px rgba(15, 17, 21, 0.16);
+  --shadow-float: 0 12px 32px rgba(4, 21, 25, 0.18);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --paper: #0f1115;
-  --sheet: #171a20;
-  --sunk: #1e2129;
-  --line: #2a2e37;
-  --line-strong: #666c79;
-  --ink: #ecedef;
-  --ink-muted: #a2a8b3;
-  --signal: #8e9bff;
-  --signal-soft: #1f2447;
-  --on-signal: #0f1115;
-  --z1: #3a4049;
-  --z2: #5b6c7a;
-  --z3: #e0a632;
-  --z4: #e86f2a;
-  --z5: #e2503f;
-  --on-z1: #ecedef;
-  --on-z2: #ecedef;
-  --on-z3: #0f1115;
-  --on-z4: #0f1115;
-  --on-z5: #0f1115;
-  --race: #ecedef;
-  --on-race: #0f1115;
-  --danger: #ff8a7a;
-  --danger-soft: #3a1b19;
-  --warning: #f2b44a;
-  --warning-soft: #33270f;
-  --success: #5bd08f;
-  --success-soft: #11291c;
-  --hr: #ff8a7a;
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --paper: #0a2b33;
+  --sheet: #123b45;
+  --sunk: #184550;
+  --line: #2c5a64;
+  --line-strong: #719ba2;
+  --ink: #eaf4f1;
+  --ink-muted: #a3c3c4;
+  --signal: #8fd0c8;
+  --signal-soft: #1d4f58;
+  --on-signal: #0a2b33;
+  --z1: #22525d;
+  --z2: #2f727d;
+  --z3: #8fd0c8;
+  --z4: #ffc24b;
+  --z5: #ff7b59;
+  --on-z1: #eaf4f1;
+  --on-z2: #eaf4f1;
+  --on-z3: #0a2b33;
+  --on-z4: #0a2b33;
+  --on-z5: #0a2b33;
+  --race: #eaf4f1;
+  --on-race: #0a2b33;
+  --danger: #ff9f88;
+  --danger-soft: #4a2f2c;
+  --warning: #ffc24b;
+  --warning-soft: #3d3f2a;
+  --success: #7ddba6;
+  --success-soft: #12463c;
+  --hr: #ff8f74;
+  --shadow-float: 0 12px 32px rgba(4, 21, 25, 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
 
-    --paper: #0f1115;
-    --sheet: #171a20;
-    --sunk: #1e2129;
-    --line: #2a2e37;
-    --line-strong: #666c79;
-    --ink: #ecedef;
-    --ink-muted: #a2a8b3;
-    --signal: #8e9bff;
-    --signal-soft: #1f2447;
-    --on-signal: #0f1115;
-    --z1: #3a4049;
-    --z2: #5b6c7a;
-    --z3: #e0a632;
-    --z4: #e86f2a;
-    --z5: #e2503f;
-    --on-z1: #ecedef;
-    --on-z2: #ecedef;
-    --on-z3: #0f1115;
-    --on-z4: #0f1115;
-    --on-z5: #0f1115;
-    --race: #ecedef;
-    --on-race: #0f1115;
-    --danger: #ff8a7a;
-    --danger-soft: #3a1b19;
-    --warning: #f2b44a;
-    --warning-soft: #33270f;
-    --success: #5bd08f;
-    --success-soft: #11291c;
-    --hr: #ff8a7a;
-    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --paper: #0a2b33;
+    --sheet: #123b45;
+    --sunk: #184550;
+    --line: #2c5a64;
+    --line-strong: #719ba2;
+    --ink: #eaf4f1;
+    --ink-muted: #a3c3c4;
+    --signal: #8fd0c8;
+    --signal-soft: #1d4f58;
+    --on-signal: #0a2b33;
+    --z1: #22525d;
+    --z2: #2f727d;
+    --z3: #8fd0c8;
+    --z4: #ffc24b;
+    --z5: #ff7b59;
+    --on-z1: #eaf4f1;
+    --on-z2: #eaf4f1;
+    --on-z3: #0a2b33;
+    --on-z4: #0a2b33;
+    --on-z5: #0a2b33;
+    --race: #eaf4f1;
+    --on-race: #0a2b33;
+    --danger: #ff9f88;
+    --danger-soft: #4a2f2c;
+    --warning: #ffc24b;
+    --warning-soft: #3d3f2a;
+    --success: #7ddba6;
+    --success-soft: #12463c;
+    --hr: #ff8f74;
+    --shadow-float: 0 12px 32px rgba(4, 21, 25, 0.55);
   }
 }
 
 :root {
-  --font-sans: "Archivo Variable", "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Gabarito Variable", "Gabarito", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -228,24 +229,23 @@ textarea {
 .figure-l,
 .figure-m,
 .y-condensed {
-  font-variation-settings: "wdth" 68;
   font-variant-numeric: tabular-nums;
 }
 .figure-xl {
-  font-size: 88px;
-  line-height: 0.9;
+  font-size: 68px;
+  line-height: 0.95;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 .figure-l {
-  font-size: 56px;
+  font-size: 44px;
   line-height: 0.95;
   font-weight: 780;
   letter-spacing: -0.015em;
 }
 .figure-m {
-  font-size: 32px;
-  line-height: 1;
+  font-size: 27px;
+  line-height: 1.1;
   font-weight: 720;
   letter-spacing: -0.01em;
 }
@@ -289,7 +289,6 @@ textarea {
   font-size: 22px;
   line-height: 1;
   font-weight: 820;
-  font-variation-settings: "wdth" 78;
   letter-spacing: -0.035em;
   color: var(--ink);
   text-decoration: none;
@@ -326,13 +325,13 @@ textarea {
   flex-shrink: 0;
 }
 .btn-primary {
-  background: var(--signal);
-  border-color: var(--signal);
-  color: var(--on-signal);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 .btn-primary:hover {
-  background: var(--signal);
-  filter: brightness(1.08);
+  background: var(--ink);
+  filter: brightness(0.92);
 }
 .btn-ghost {
   background: transparent;

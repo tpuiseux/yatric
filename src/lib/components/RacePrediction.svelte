@@ -494,7 +494,7 @@
 
   @media (max-width: 800px) {
     .figures .figure-l {
-      font-size: 44px;
+      font-size: 36px;
     }
     .figures .goal-btn,
     summary {

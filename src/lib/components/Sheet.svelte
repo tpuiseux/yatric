@@ -87,7 +87,7 @@
     animation: slide-in var(--transition-normal) ease-out;
   }
   dialog::backdrop {
-    background: rgba(15, 17, 21, 0.5);
+    background: rgba(4, 21, 25, 0.6);
   }
   @keyframes slide-in {
     from {
