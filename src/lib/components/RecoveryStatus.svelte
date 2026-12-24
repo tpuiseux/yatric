@@ -146,7 +146,7 @@
     background: var(--success);
   }
   .warn .dot {
-    background: var(--z3);
+    background: var(--warning);
   }
   .word.warn {
     color: var(--warning);

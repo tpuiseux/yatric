@@ -460,7 +460,7 @@
     justify-content: center;
     padding: calc(var(--space-4) + var(--safe-top)) var(--space-4)
       calc(var(--space-4) + var(--safe-bottom));
-    background: rgba(15, 17, 21, 0.32);
+    background: rgba(4, 21, 25, 0.5);
   }
   .sheet {
     display: flex;
