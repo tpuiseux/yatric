@@ -1,11 +1,19 @@
 import { describe, it, expect } from "vitest";
 import {
   addWorkout,
+  followForm,
   moveWorkout,
   setGoalTime,
   updatePlanSettings,
 } from "../../src/lib/server/planMutations.js";
-import { raceTarget } from "../../src/lib/racePrediction.js";
+import {
+  raceTarget,
+  suggestedGoal,
+  thresholdPace,
+  thresholdRange,
+  type Estimate,
+  type Prediction,
+} from "../../src/lib/racePrediction.js";
 import { visibleWorkouts } from "../../src/lib/utils.js";
 import { buildZonesFromSettings, deriveSettingsFromPlan } from "../../src/lib/settings.js";
 import type { TrainingPlan, Workout } from "../../src/schema/training-plan.js";
@@ -146,5 +154,153 @@ describe("setGoalTime", () => {
     expect(() => setGoalTime(marathon(), 600)).toThrow(/out of range/);
     const tri = structuredClone(sample) as unknown as TrainingPlan;
     expect(() => setGoalTime(tri, 12000)).toThrow(/no running race/);
+  });
+});
+
+describe("followForm", () => {
+  const TODAY = "2026-03-10";
+
+  /** A 3:12:00 marathon (4:33/km) trained for at a 4:17 threshold. */
+  function plan() {
+    const p = structuredClone(sample) as unknown as TrainingPlan;
+    p.meta.createdAt = "2026-01-01T00:00:00Z";
+    p.meta.eventDate = "2026-04-12";
+    p.raceStrategy.event.distances = { run: 42.195 };
+    p.zones.run!.pace = {
+      thresholdPace: "4:17/km",
+      thresholdPaceSeconds: 257,
+      zones: [
+        { zone: "E", name: "Easy", pace: "5:41/km", low: "5:55/km", high: "5:28/km" },
+        { zone: "M", name: "Marathon", pace: "4:33/km" },
+        { zone: "T", name: "Threshold", pace: "4:17/km" },
+      ],
+      goalTime: "3:12:00",
+    } as unknown as NonNullable<TrainingPlan["zones"]["run"]>["pace"];
+    const step = (description: string, pace: number) => ({
+      type: "work" as const,
+      duration: { unit: "kilometers" as const, value: 1 },
+      intensity: {
+        unit: "pace_zone" as const,
+        value: 0,
+        description,
+        valueLow: pace,
+        valueHigh: pace,
+        thresholdPaceSeconds: 257,
+      },
+    });
+    const main = [step("goal pace", 273), step("5K pace", 238)];
+    const [done, next] = p.weeks[0].days.filter((d) => d.workouts.length);
+    done.date = "2026-03-09";
+    next.date = "2026-03-11";
+    const text = "15min easy (5:28-5:55/km), 2km at 4:33/km, 1km at 4:17/km, 30:00 easy.";
+    Object.assign(done.workouts[0], { completed: true, humanReadable: text });
+    Object.assign(next.workouts[0], {
+      type: "tempo",
+      sport: "run",
+      completed: false,
+      humanReadable: text,
+      structure: { main },
+    });
+    return { p, pace: p.zones.run!.pace!, main, done: done.workouts[0], next: next.workouts[0] };
+  }
+
+  const vo2max = (value: number, calibrated = true): Estimate => ({
+    kind: "vo2max",
+    seconds: 1,
+    vo2max: value,
+    date: TODAY,
+    ...(calibrated && { calibration: { raceDate: "2026-02-01", raceVdot: value, used: value } }),
+  });
+  const effort = (seconds10k: number): Estimate => ({
+    kind: "effort",
+    seconds: 2,
+    effort: { distanceMeters: 10000, seconds: seconds10k, date: TODAY },
+  });
+  const predicted = (...estimates: Estimate[]): Prediction => ({
+    date: TODAY,
+    seconds: 11000,
+    estimates,
+    used: [estimates[0].kind],
+  });
+
+  it("reads threshold paces like Daniels' tables", () => {
+    expect(Math.round(thresholdPace(50))).toBe(255); // 4:15/km
+    expect(Math.round(thresholdPace(60))).toBe(220); // 3:40/km
+  });
+
+  it("speeds training paces up with form, and leaves the goal and race pace", () => {
+    const { p, pace, main, done, next } = plan();
+    expect(followForm(p, predicted(vo2max(51)), TODAY)).toBe(true); // 4:11/km
+    expect(pace.thresholdPace).toBe("4:11/km");
+    expect(pace.thresholdPaceSeconds).toBe(251);
+    expect(pace.zones.map((z) => z.pace)).toEqual(["5:33/km", "4:33/km", "4:11/km"]);
+    expect(raceTarget(p)!.goalSeconds).toBe(11520);
+    // Bounds times how far the threshold moved since: what the watch gets.
+    const shown = main.map(({ intensity: i }) =>
+      Math.round((i.valueLow * 251) / i.thresholdPaceSeconds)
+    );
+    expect(shown).toEqual([273, 232]);
+    expect(next.humanReadable).toBe(
+      "15min easy (5:20-5:47/km), 2km at 4:33/km, 1km at 4:11/km, 30:00 easy."
+    );
+    expect(done.humanReadable).toContain("4:17/km");
+    expect(pace.followed).toEqual({ date: TODAY, from: 257, to: 251 });
+  });
+
+  it("moves written race paces with the goal, and them only", () => {
+    const { p, pace, next, done } = plan();
+    setGoalTime(p, 3 * 3600 + 120); // 3:02:00, 4:19/km
+    expect(next.humanReadable).toBe(
+      "15min easy (5:28-5:55/km), 2km at 4:19/km, 1km at 4:17/km, 30:00 easy."
+    );
+    expect(done.humanReadable).toContain("4:33/km");
+    // Race pace now sits by threshold: form still moves only the latter.
+    expect(followForm(p, predicted(vo2max(51)), TODAY)).toBe(true);
+    expect(pace.zones[1].pace).toBe("4:19/km");
+    expect(next.humanReadable).toContain("2km at 4:19/km, 1km at 4:11/km");
+  });
+
+  it("offers a faster goal only when clearly ahead", () => {
+    const marathon = { distanceMeters: 42195, goalSeconds: 11520, raceHr: null };
+    expect(suggestedGoal(marathon, 10901)).toBe(10920); // 3:01:41 -> 3:02:00
+    expect(suggestedGoal(marathon, 11460)).toBeNull();
+    expect(suggestedGoal(marathon, 12000)).toBeNull();
+    expect(suggestedGoal({ ...marathon, goalSeconds: null }, 10901)).toBeNull();
+    const tenK = { distanceMeters: 10000, goalSeconds: 2700, raceHr: null };
+    expect(suggestedGoal(tenK, 2581)).toBe(2590);
+  });
+
+  it("moves by 3% at most, and once a week", () => {
+    const { p, pace } = plan();
+    const fit = predicted(vo2max(60));
+    expect(followForm(p, fit, TODAY)).toBe(true);
+    expect(pace.thresholdPaceSeconds).toBe(249);
+    expect(followForm(p, fit, "2026-03-16")).toBe(false);
+    expect(followForm(p, fit, "2026-03-17")).toBe(true);
+    expect(pace.thresholdPaceSeconds).toBe(242);
+  });
+
+  it("slows down when form drops", () => {
+    const { p, pace } = plan();
+    expect(followForm(p, predicted(vo2max(48)), TODAY)).toBe(true);
+    expect(pace.thresholdPaceSeconds).toBeGreaterThan(257);
+  });
+
+  it("doesn't trust a raw Garmin VO2max to speed up, nor easy runs to slow down", () => {
+    const raw = plan();
+    expect(followForm(raw.p, predicted(vo2max(60, false)), TODAY)).toBe(false);
+    const easy = plan();
+    expect(followForm(easy.p, predicted(effort(3300)), TODAY)).toBe(false);
+    expect(thresholdRange(predicted(effort(3300))).possible).toBeNull();
+    // An effort does prove a faster pace, whatever Garmin says.
+    expect(followForm(easy.p, predicted(effort(2400)), TODAY)).toBe(true);
+  });
+
+  it("leaves a fitting, brand-new or finished plan alone", () => {
+    expect(followForm(plan().p, predicted(vo2max(49.7)), TODAY)).toBe(false);
+    const fresh = plan().p;
+    fresh.meta.createdAt = "2026-03-08T00:00:00Z";
+    expect(followForm(fresh, predicted(vo2max(60)), TODAY)).toBe(false);
+    expect(followForm(plan().p, predicted(vo2max(60)), "2026-04-13")).toBe(false);
   });
 });

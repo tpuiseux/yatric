@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Estimate, RacePrediction } from "../racePrediction.js";
+  import { suggestedGoal, type Estimate, type RacePrediction } from "../racePrediction.js";
+  import type { PaceZones } from "../../schema/training-plan.js";
   import type { Settings } from "../settings.js";
   import { formatClock, formatSpeed, speedDisplay, typeClock } from "../activityAnalysis.js";
   import { getI18n } from "../i18n/index.js";
@@ -12,11 +13,13 @@
     prediction: RacePrediction;
     settings: Settings;
     compact?: boolean;
+    /** The last time the training paces followed the athlete's form. */
+    followed?: PaceZones["followed"];
     /** Saves a new goal finish time; the goal is clickable when given. */
     onGoalChange?: (goalSeconds: number) => Promise<unknown>;
   }
 
-  let { prediction, settings, compact = false, onGoalChange }: Props = $props();
+  let { prediction, settings, compact = false, followed, onGoalChange }: Props = $props();
 
   const i18n = getI18n();
   const m = $derived(i18n.m);
@@ -60,6 +63,18 @@
         : seconds > goal
           ? m.prediction.behind(formatClock(seconds - goal))
           : m.prediction.ahead(formatClock(goal - seconds))
+    );
+  });
+
+  /** Always in full; at the top of the week, only the week it happened. */
+  const followedText = $derived.by(() => {
+    if (!followed) return null;
+    const age = Date.parse(prediction.current.date) - Date.parse(followed.date);
+    if (compact && age >= 7 * 86_400_000) return null;
+    return m.prediction.followed(
+      fmt.date(followed.date, "dayMonth"),
+      formatSpeed(1000 / followed.from, display),
+      formatSpeed(1000 / followed.to, display)
     );
   });
 
@@ -143,13 +158,26 @@
     editing = true;
   }
 
-  async function saveGoal(event: SubmitEvent) {
+  /** A faster goal to take in one click - not once the race is run, when the
+   * prediction stops at race day. */
+  const suggested = $derived(
+    Date.now() - Date.parse(prediction.current.date) < 2 * 86_400_000
+      ? suggestedGoal(prediction.target, seconds)
+      : null
+  );
+
+  function saveGoal(event: SubmitEvent) {
     event.preventDefault();
     const value = parseGoal(draft);
     if (!value || !onGoalChange) {
       invalid = true;
       return;
     }
+    return changeGoal(value);
+  }
+
+  async function changeGoal(value: number) {
+    if (!onGoalChange) return;
     saving = true;
     try {
       await onGoalChange(value);
@@ -264,6 +292,15 @@
       {/if}
     {/if}
 
+    {#if suggested !== null && onGoalChange && !editing}
+      <div class="suggest">
+        <button class="btn btn-sm" disabled={saving} onclick={() => changeGoal(suggested)}
+          >{saving ? m.common.saving : m.prediction.aimFor(formatClock(suggested))}</button
+        >
+      </div>
+    {/if}
+    {#if followedText}<p class="small muted">{followedText}</p>{/if}
+
     {#if !compact}
       {#if chart}
         <div class="chart">
@@ -340,6 +377,9 @@
     align-items: center;
     gap: var(--space-1) var(--space-2);
     margin-top: var(--space-1);
+  }
+  .suggest {
+    margin-block: var(--space-1);
   }
   .chip-gap {
     padding: 2px var(--space-2);

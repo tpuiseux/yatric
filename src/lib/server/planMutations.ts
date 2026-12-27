@@ -3,9 +3,11 @@ import type {
   Workout,
   AthleteZones,
   UnitPreferences,
+  IntensityTarget,
+  PaceZones,
 } from "../../schema/training-plan.js";
 import { isRestPlaceholder } from "../utils.js";
-import { raceTarget } from "../racePrediction.js";
+import { raceTarget, thresholdRange, type Prediction, type RaceTarget } from "../racePrediction.js";
 import { paceToSeconds, secondsToPace } from "../settings.js";
 import { ValidationError } from "./validation.js";
 
@@ -156,11 +158,29 @@ function scaledPace(pace: string | undefined, ratio: number): string | undefined
   return secondsToPace(Math.round(paceToSeconds(pace) * ratio)) + (pace.match(/\/.*$/)?.[0] ?? "");
 }
 
+function scaleZone(z: PaceZones["zones"][number], ratio: number): void {
+  z.pace = scaledPace(z.pace, ratio) ?? z.pace;
+  z.paceSeconds = paceToSeconds(z.pace);
+  z.low = scaledPace(z.low, ratio);
+  z.high = scaledPace(z.high, ratio);
+}
+
+/** Zones at race pace: they follow the goal, not the athlete's form. */
+function isRaceZone(zone: string | number, distanceMeters: number): boolean {
+  const code = String(zone);
+  return code === "RP" || code === "AM" || (code === "M" && Math.abs(distanceMeters - 42195) < 500);
+}
+
 /**
- * Steps at race pace that name no zone ("10K pace") carry their own bounds:
- * those within 1% of the old race pace move with the goal.
+ * Steps still to run at race pace that name no zone ("10K pace") carry their
+ * own bounds: those within 1% of the race pace. `moved` is how far the
+ * threshold has moved them since they were set.
  */
-function scaleRacePaceSteps(plan: TrainingPlan, racePace: number, ratio: number): void {
+function racePaceSteps(
+  plan: TrainingPlan,
+  racePace: number
+): { intensity: IntensityTarget; moved: number }[] {
+  const found: { intensity: IntensityTarget; moved: number }[] = [];
   const pace = plan.zones?.run?.pace;
   const named = new Set((pace?.zones ?? []).flatMap((z) => [String(z.zone), z.name]));
   for (const workout of (plan.weeks ?? []).flatMap((w) => w.days).flatMap((d) => d.workouts)) {
@@ -177,17 +197,58 @@ function scaleRacePaceSteps(plan: TrainingPlan, racePace: number, ratio: number)
           : 1;
       const middle = ((i.valueLow + i.valueHigh) / 2) * moved;
       if (Math.abs(middle / racePace - 1) > 0.01) continue;
-      i.valueLow = Math.round(i.valueLow * ratio);
-      i.valueHigh = Math.round(i.valueHigh * ratio);
+      found.push({ intensity: i, moved });
     }
+  }
+  return found;
+}
+
+/** A pace in a session's text: "4:17/km", or either end of "5:28-5:55/km". */
+const PACE_IN_TEXT = /\d{1,2}:\d{2}(?=(?:\s*[-–]\s*\d{1,2}:\d{2})?\s*\/\s*(km|mi)\b)/g;
+
+/**
+ * Scales the paces written in the sessions still to run, by one ratio for
+ * race pace (within 1% of it, in s/km) and another for the rest. A pace that
+ * is exactly a training zone's counts as training, however close to race pace.
+ */
+function scaleWrittenPaces(
+  plan: TrainingPlan,
+  target: RaceTarget,
+  ratios: { race: number; training: number }
+): void {
+  const racePace = target.goalSeconds ? (target.goalSeconds / target.distanceMeters) * 1000 : null;
+  const clock = (pace: string) => secondsToPace(paceToSeconds(pace));
+  const zones = plan.zones?.run?.pace?.zones ?? [];
+  const race = new Set(
+    zones.filter((z) => isRaceZone(z.zone, target.distanceMeters)).map((z) => clock(z.pace))
+  );
+  const training = new Set(
+    zones.filter((z) => !isRaceZone(z.zone, target.distanceMeters)).map((z) => clock(z.pace))
+  );
+  const rewrite = (text: string) =>
+    text.replace(PACE_IN_TEXT, (written: string, unit: string) => {
+      const perKm = paceToSeconds(written) / (unit === "mi" ? 1.60934 : 1);
+      const atRacePace =
+        racePace !== null &&
+        Math.abs(perKm / racePace - 1) <= 0.01 &&
+        (race.has(written) || !training.has(written));
+      const ratio = atRacePace ? ratios.race : ratios.training;
+      return ratio === 1 ? written : secondsToPace(Math.round(paceToSeconds(written) * ratio));
+    });
+  for (const workout of (plan.weeks ?? []).flatMap((w) => w.days).flatMap((d) => d.workouts)) {
+    if (workout.completed) continue;
+    // Race day's splits hang on the goal, not on form.
+    if (ratios.race === 1 && (workout.type === "race" || workout.sport === "race")) continue;
+    if (workout.description) workout.description = rewrite(workout.description);
+    if (workout.humanReadable) workout.humanReadable = rewrite(workout.humanReadable);
   }
 }
 
 /**
- * A new goal finish time. Only race pace follows it - the race-pace zone and
- * the steps still to run at that pace. Easy, threshold and interval paces
- * come from current fitness, which a goal doesn't change (Settings'
- * "Recalculate" moves those, with the threshold pace).
+ * A new goal finish time. Only race pace follows it - the race-pace zone, and
+ * the steps and written paces still to run at it. Easy, threshold and interval paces
+ * come from current fitness, which a goal doesn't change (followForm moves
+ * those, or Settings' "Recalculate", with the threshold pace).
  */
 export function setGoalTime(plan: TrainingPlan, goalSeconds: number): TrainingPlan {
   const target = raceTarget(plan);
@@ -202,15 +263,14 @@ export function setGoalTime(plan: TrainingPlan, goalSeconds: number): TrainingPl
   const pace = plan.zones?.run?.pace;
   if (pace && target.goalSeconds) {
     const ratio = goal / target.goalSeconds;
-    scaleRacePaceSteps(plan, (target.goalSeconds / target.distanceMeters) * 1000, ratio);
-    const marathon = Math.abs(target.distanceMeters - 42195) < 500;
+    const racePace = (target.goalSeconds / target.distanceMeters) * 1000;
+    for (const { intensity: i } of racePaceSteps(plan, racePace)) {
+      i.valueLow = Math.round(i.valueLow! * ratio);
+      i.valueHigh = Math.round(i.valueHigh! * ratio);
+    }
+    scaleWrittenPaces(plan, target, { race: ratio, training: 1 });
     for (const z of pace.zones ?? []) {
-      const code = String(z.zone);
-      if (code !== "RP" && code !== "AM" && !(code === "M" && marathon)) continue;
-      z.pace = scaledPace(z.pace, ratio) ?? z.pace;
-      z.paceSeconds = paceToSeconds(z.pace);
-      z.low = scaledPace(z.low, ratio);
-      z.high = scaledPace(z.high, ratio);
+      if (isRaceZone(z.zone, target.distanceMeters)) scaleZone(z, ratio);
     }
   }
 
@@ -227,4 +287,64 @@ export function setGoalTime(plan: TrainingPlan, goalSeconds: number): TrainingPl
   }
   plan.meta.updatedAt = new Date().toISOString();
   return plan;
+}
+
+/** Paces follow form by at most this much at a time, and once a week: form
+ * moves slowly, and paces that jump are how runners get hurt. */
+const MAX_FOLLOW = 0.03;
+const FOLLOW_EVERY_DAYS = 7;
+/** Closer than this, the plan's threshold pace already fits. */
+const FOLLOW_MIN = 0.01;
+
+/**
+ * Moves the training paces to the form the race prediction sees: the
+ * threshold pace, every zone and step that hangs on it, and the paces written
+ * in the sessions to come. The goal and race pace stay - they're the
+ * athlete's call (setGoalTime). A threshold the prediction already supports,
+ * set by the coach or by hand, is left alone. Returns whether the plan changed.
+ */
+export function followForm(plan: TrainingPlan, prediction: Prediction, today: string): boolean {
+  const pace = plan.zones?.run?.pace;
+  const target = raceTarget(plan);
+  const from = pace?.thresholdPaceSeconds;
+  if (!pace || !target || !from || (plan.meta.eventDate ?? "") < today) return false;
+
+  // A new plan's paces were just set by the coach: they get a week too.
+  const last = pace.followed?.date ?? plan.meta.createdAt?.slice(0, 10);
+  if (last && Date.parse(today) - Date.parse(last) < FOLLOW_EVERY_DAYS * 86_400_000) return false;
+
+  const { proven, possible } = thresholdRange(prediction);
+  const wanted =
+    proven !== null && proven < from
+      ? proven
+      : possible !== null && possible > from
+        ? possible
+        : from;
+  if (Math.abs(wanted / from - 1) < FOLLOW_MIN) return false;
+  const to = Math.round(
+    Math.min(Math.max(wanted, from * (1 - MAX_FOLLOW)), from * (1 + MAX_FOLLOW))
+  );
+  const ratio = to / from;
+
+  const racePace = target.goalSeconds ? (target.goalSeconds / target.distanceMeters) * 1000 : null;
+  if (racePace) {
+    // Bounds tied to the threshold would move with it: set them against the new one.
+    for (const { intensity: i, moved } of racePaceSteps(plan, racePace)) {
+      if (!i.thresholdPaceSeconds) continue;
+      i.valueLow = Math.round(i.valueLow! * moved);
+      i.valueHigh = Math.round(i.valueHigh! * moved);
+      i.thresholdPaceSeconds = to;
+    }
+  }
+
+  scaleWrittenPaces(plan, target, { race: 1, training: ratio });
+  pace.thresholdPace = scaledPace(pace.thresholdPace, ratio) ?? pace.thresholdPace;
+  pace.thresholdPaceSeconds = to;
+  for (const z of pace.zones ?? []) {
+    if (!isRaceZone(z.zone, target.distanceMeters)) scaleZone(z, ratio);
+  }
+
+  pace.followed = { date: today, from, to };
+  plan.meta.updatedAt = new Date().toISOString();
+  return true;
 }

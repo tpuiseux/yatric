@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
-import { loadPlanForUser } from "$lib/server/plans.js";
+import { loadPlanForUser, savePlanForUser } from "$lib/server/plans.js";
+import { followForm } from "$lib/server/planMutations.js";
 import { getActivitiesByDate } from "$lib/server/activities.js";
 import { getFeedbackForPlan } from "$lib/server/feedback.js";
 import { getRacePrediction } from "$lib/server/racePrediction.js";
@@ -16,6 +17,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     throw error(404, "Plan not found");
   }
 
+  // Here rather than after a sync: the page then never holds older paces than
+  // the plan, and marking a run as a race counts at once.
+  const prediction = getRacePrediction(userId, plan);
+  if (prediction && followForm(plan, prediction.current, todayLocal())) {
+    savePlanForUser(params.id, userId, plan);
+  }
+
   const dates = (plan.weeks ?? []).flatMap((w) => (w.days ?? []).map((d) => d.date)).sort();
   const activitiesByDate =
     dates.length > 0 ? getActivitiesByDate(userId, dates[0], dates[dates.length - 1]) : {};
@@ -25,7 +33,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     plan,
     activitiesByDate,
     feedback,
-    prediction: getRacePrediction(userId, plan),
+    prediction,
     weekReviews: getWeekReviews(userId, params.id, plan, activitiesByDate, feedback),
     load: getLoadSeries(userId, plan),
     garminConnected: isGarminConnected(userId),

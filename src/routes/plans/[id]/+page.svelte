@@ -418,6 +418,7 @@
           <div class="prediction">
             <RacePrediction
               prediction={data.prediction}
+              followed={data.plan.zones?.run?.pace?.followed}
               {settings}
               onGoalChange={handleGoalChange}
             />

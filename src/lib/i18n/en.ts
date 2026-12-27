@@ -119,9 +119,12 @@ export const en = {
     goalShort: (time: string) => `Goal ${time}`,
     setGoal: "Set a goal",
     editGoal: "Change the goal time",
+    aimFor: (time: string) => `Aim for ${time}`,
     goalInput: "Goal time (h:mm:ss)",
     goalInvalid: "Enter a time like 3:30:00.",
     goalAdapts: "Only race pace moves with the goal, the others follow your fitness.",
+    followed: (date: string, from: string, to: string) =>
+      `Paces matched to your form on ${date}: threshold ${from} → ${to}. Send again any session already on your watch.`,
     faster: (gap: string, since: string) => `${gap} faster since ${since}`,
     slower: (gap: string, since: string) => `${gap} slower since ${since}`,
     steady: (since: string) => `Steady since ${since}`,

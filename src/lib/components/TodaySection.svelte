@@ -98,7 +98,13 @@
 
   {#if prediction}
     <div class="cell">
-      <RacePrediction {prediction} {settings} compact {onGoalChange} />
+      <RacePrediction
+        {prediction}
+        {settings}
+        compact
+        followed={plan.zones?.run?.pace?.followed}
+        {onGoalChange}
+      />
     </div>
   {/if}
 
