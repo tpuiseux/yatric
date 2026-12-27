@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { followsGoal, formKnown } from "$lib/racePrediction.js";
   import { onMount } from "svelte";
   import { pushState, refreshAll, replaceState } from "$app/navigation";
   import { page } from "$app/state";
@@ -456,6 +457,7 @@
     mode={modalState.mode}
     planId={page.params.id ?? ""}
     {settings}
+    followsGoal={(target) => followsGoal(data.plan, target)}
     onClose={closeOverlay}
     onToggleComplete={handleToggleComplete}
     onSave={handleSave}
@@ -489,6 +491,8 @@
 {#if overlay === "settings"}
   <SettingsModal
     {settings}
+    plan={data.plan}
+    formDriven={formKnown(data.prediction)}
     onClose={closeOverlay}
     onChange={handleSettingsChange}
     onExportPlan={handleExportPlan}

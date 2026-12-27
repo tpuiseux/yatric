@@ -2,13 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import { parseZones } from "../../src/lib/server/validation.js";
 import { buildGarminWorkout } from "../../src/lib/server/garminConnect.js";
-import {
-  buildZonesFromSettings,
-  deriveSettingsFromPlan,
-  mergeRecalculatedRunPaceZones,
-  recalculateRunPaceZones,
-  rescaleRunPaceZones,
-} from "../../src/lib/settings.js";
+import { buildZonesFromSettings, deriveSettingsFromPlan } from "../../src/lib/settings.js";
 import type { TrainingPlan, Workout } from "../../src/schema/training-plan.js";
 
 const samplePlan = (): TrainingPlan =>
@@ -62,26 +56,6 @@ describe("run pace zone bounds through Settings", () => {
     expect(easy.high).toBe("5:46/km"); // 328s * 1.0557 = 346.3
   });
 
-  it("rescales recalculated zones and keeps zones the recalculation doesn't cover", () => {
-    const settings = deriveSettingsFromPlan(planWithBounds());
-    settings.run.paceZones = mergeRecalculatedRunPaceZones(
-      settings.run.paceZones,
-      recalculateRunPaceZones("4:00") // E = round(240 * 1.28) = 307s = "5:07"
-    );
-    const zones = runPaceZones(settings);
-
-    const easy = zones.find((z) => z.zone === "E")!;
-    expect(easy.pace).toBe("5:07");
-    // 307/341 of the original bounds, still slower-than / faster-than pace
-    expect(easy.low).toBe("5:20/km");
-    expect(easy.high).toBe("4:55/km");
-
-    // RP isn't recalculated - kept with its original bounds
-    expect(zones.find((z) => z.zone === "RP")).toMatchObject({ low: "4:47/km", high: "4:41/km" });
-    // zones the plan never gave bounds to stay without them
-    expect(zones.find((z) => z.zone === "T")!.low).toBeUndefined();
-  });
-
   it("feeds the rescaled bounds to the Garmin export, not a +/-3% band", () => {
     const plan = planWithBounds();
     const settings = deriveSettingsFromPlan(plan);
@@ -108,25 +82,6 @@ describe("run pace zone bounds through Settings", () => {
     const step = (buildGarminWorkout(plan, workout) as any).workoutSegments[0].workoutSteps[0];
     expect(step.targetValueOne).toBeCloseTo(1000 / 355, 5); // 5:55/km
     expect(step.targetValueTwo).toBeCloseTo(1000 / 328, 5); // 5:28/km
-  });
-
-  it("Recalculate moves every zone with the threshold, keeping the plan's spacing", () => {
-    const plan = planWithBounds();
-    plan.zones!.run!.pace!.zones.push({
-      zone: "T",
-      name: "Threshold (T)",
-      pace: "4:26/km",
-      paceSeconds: 266,
-    });
-    const settings = deriveSettingsFromPlan(plan);
-    // 4:26 -> 4:16: everything gets 10/266 faster, E and RP included.
-    const zones = rescaleRunPaceZones(settings.run.paceZones, "4:16/km");
-    const byCode = Object.fromEntries(zones.map((z) => [String(z.zone), z.pace]));
-    expect(byCode).toMatchObject({ E: "5:28/km", RP: "4:33/km", T: "4:16/km" });
-    settings.run.thresholdPace = "4:16/km";
-    settings.run.paceZones = zones;
-    const built = buildZonesFromSettings(settings).run!.pace!.zones.find((z) => z.zone === "E")!;
-    expect(built).toMatchObject({ low: "5:41/km", high: "5:15/km" });
   });
 
   it("moves a step's own pace bounds with the threshold they were set against", () => {

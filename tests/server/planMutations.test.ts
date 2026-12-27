@@ -5,8 +5,10 @@ import {
   moveWorkout,
   setGoalTime,
   updatePlanSettings,
+  alignRacePace,
 } from "../../src/lib/server/planMutations.js";
 import {
+  followsGoal,
   raceTarget,
   suggestedGoal,
   thresholdPace,
@@ -30,10 +32,11 @@ describe("updatePlanSettings", () => {
     } as unknown as NonNullable<TrainingPlan["zones"]["run"]>["pace"];
     const settings = deriveSettingsFromPlan(plan);
 
-    updatePlanSettings(plan, {
-      preferences: plan.preferences,
-      zones: buildZonesFromSettings(settings),
-    });
+    updatePlanSettings(
+      plan,
+      { preferences: plan.preferences, zones: buildZonesFromSettings(settings) },
+      false
+    );
 
     expect((plan.zones.run!.pace as unknown as Record<string, unknown>).goalTime).toBe("3:12:00");
   });
@@ -268,6 +271,70 @@ describe("followForm", () => {
     expect(suggestedGoal({ ...marathon, goalSeconds: null }, 10901)).toBeNull();
     const tenK = { distanceMeters: 10000, goalSeconds: 2700, raceHr: null };
     expect(suggestedGoal(tenK, 2581)).toBe(2590);
+  });
+
+  /** Settings saved with another threshold pace and a hand-edited easy zone. */
+  const saveSettings = (p: TrainingPlan, threshold: string, formDriven: boolean) => {
+    const settings = deriveSettingsFromPlan(p);
+    settings.run.thresholdPace = threshold;
+    settings.run.paceZones[0].pace = "9:00/km";
+    const zones = buildZonesFromSettings(settings);
+    updatePlanSettings(p, { preferences: p.preferences, zones }, formDriven);
+    return p.zones.run!.pace!;
+  };
+
+  it("leaves run paces out of Settings when form drives them", () => {
+    const { p, pace } = plan();
+    const before = structuredClone(pace);
+    expect(saveSettings(p, "4:00", true)).toEqual(before);
+  });
+
+  it("moves every training pace with a threshold typed in Settings, not race pace", () => {
+    const { p, main, next } = plan();
+    const pace = saveSettings(p, "4:07", false);
+    expect(pace.thresholdPaceSeconds).toBe(247);
+    expect(pace.zones.map((z) => z.pace)).toEqual(["5:28/km", "4:33/km", "4:07/km"]);
+    expect(main[0].intensity).toMatchObject({ valueLow: 273, thresholdPaceSeconds: 247 });
+    expect(next.humanReadable).toContain("2km at 4:33/km, 1km at 4:07/km");
+    expect(() => saveSettings(p, "0:00", false)).toThrow("out of range");
+  });
+
+  it("moves every pace, race zone included, on a plan with no running goal", () => {
+    const { p } = plan();
+    p.raceStrategy.event.distances = { swim: 3.8, bike: 180, run: 42.195 };
+    expect(saveSettings(p, "4:07", false).zones[1].pace).toBe("4:22/km");
+  });
+
+  it("builds zones around the first threshold of a plan without run paces", () => {
+    const { p } = plan();
+    delete p.zones.run!.pace;
+    const zones = saveSettings(p, "4:00", false).zones;
+    expect(zones.find((z) => z.zone === "E")!.pace).toBe("5:07");
+    expect(zones.find((z) => z.zone === "T")!.pace).toBe("4:00");
+  });
+
+  it("puts a race zone edited by hand back on the goal", () => {
+    const { p, pace } = plan();
+    expect(alignRacePace(p)).toBe(false);
+    pace.zones[1].pace = "4:22/km";
+    expect(alignRacePace(p)).toBe(true);
+    expect(pace.zones.map((z) => z.pace)).toEqual(["5:41/km", "4:33/km", "4:17/km"]);
+  });
+
+  it("slows down on a race alone, without a VO2max", () => {
+    const { p, pace } = plan();
+    const slow = predicted(effort(2700)); // 45:00
+    expect(followForm(p, slow, TODAY)).toBe(false);
+    expect(followForm(p, { ...slow, raced: true }, TODAY)).toBe(true);
+    expect(pace.thresholdPaceSeconds).toBe(265); // 3% at most
+  });
+
+  it("tells paces that follow the goal from those that follow form", () => {
+    const { p, main } = plan();
+    expect(main.map((s) => followsGoal(p, s.intensity))).toEqual([true, false]);
+    const named = (description: string) =>
+      followsGoal(p, { unit: "pace_zone", value: 0, description });
+    expect([named("M"), named("E")]).toEqual([true, false]);
   });
 
   it("moves by 3% at most, and once a week", () => {

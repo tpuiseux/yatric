@@ -2,6 +2,8 @@ import { error, json } from "@sveltejs/kit";
 import type { RequestHandler } from "./$types";
 import { loadPlanForUser, savePlanForUser } from "$lib/server/plans.js";
 import { updatePlanSettings } from "$lib/server/planMutations.js";
+import { getRacePrediction } from "$lib/server/racePrediction.js";
+import { formKnown } from "$lib/racePrediction.js";
 import {
   parsePreferences,
   parseZones,
@@ -19,10 +21,11 @@ export const PATCH: RequestHandler = async ({ params, request, locals }) => {
     if (!body?.preferences || !body.zones) {
       throw new ValidationError("preferences and zones are required");
     }
-    updatePlanSettings(plan, {
-      preferences: parsePreferences(body.preferences),
-      zones: parseZones(body.zones),
-    });
+    updatePlanSettings(
+      plan,
+      { preferences: parsePreferences(body.preferences), zones: parseZones(body.zones) },
+      formKnown(getRacePrediction(userId, plan))
+    );
   } catch (err) {
     if (err instanceof ValidationError) throw error(400, err.message);
     throw err;

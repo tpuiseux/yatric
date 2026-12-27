@@ -1,6 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Workout, TrainingDay, Sport, WorkoutType } from "../../schema/training-plan.js";
+  import type {
+    IntensityTarget,
+    Workout,
+    TrainingDay,
+    Sport,
+    WorkoutType,
+  } from "../../schema/training-plan.js";
   import { paceToSeconds, type Settings } from "../settings.js";
   import type { FeedbackDraft, RecordedActivity, WorkoutFeedback } from "../trainingLog.js";
   import { getI18n } from "../i18n/index.js";
@@ -27,6 +33,8 @@
     workout: Workout | null; // null for create mode
     day: TrainingDay;
     settings: Settings;
+    /** Whether a pace follows the goal; the others follow form. */
+    followsGoal: (target: IntensityTarget) => boolean;
     planId: string;
     mode?: Mode;
     onClose: () => void;
@@ -58,6 +66,7 @@
     workout,
     day,
     settings,
+    followsGoal,
     planId,
     mode = "view",
     onClose,
@@ -397,6 +406,13 @@
             </span>
             {#if pickedParts.target}
               <span class="num">{pickedParts.target}</span>
+              {#if pickedStep.step.intensity.unit === "pace_zone"}
+                <span class="small muted"
+                  >{followsGoal(pickedStep.step.intensity)
+                    ? m.drawer.paceFromGoal
+                    : m.drawer.paceFromForm}</span
+                >
+              {/if}
             {/if}
           </div>
         {/if}

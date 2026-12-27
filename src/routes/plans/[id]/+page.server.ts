@@ -1,7 +1,7 @@
 import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 import { loadPlanForUser, savePlanForUser } from "$lib/server/plans.js";
-import { followForm } from "$lib/server/planMutations.js";
+import { alignRacePace, followForm } from "$lib/server/planMutations.js";
 import { getActivitiesByDate } from "$lib/server/activities.js";
 import { getFeedbackForPlan } from "$lib/server/feedback.js";
 import { getRacePrediction } from "$lib/server/racePrediction.js";
@@ -20,9 +20,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // Here rather than after a sync: the page then never holds older paces than
   // the plan, and marking a run as a race counts at once.
   const prediction = getRacePrediction(userId, plan);
-  if (prediction && followForm(plan, prediction.current, todayLocal())) {
-    savePlanForUser(params.id, userId, plan);
-  }
+  const aligned = (plan.meta.eventDate ?? "") >= todayLocal() && alignRacePace(plan);
+  const followed = prediction && followForm(plan, prediction.current, todayLocal());
+  if (aligned || followed) savePlanForUser(params.id, userId, plan);
 
   const dates = (plan.weeks ?? []).flatMap((w) => (w.days ?? []).map((d) => d.date)).sort();
   const activitiesByDate =

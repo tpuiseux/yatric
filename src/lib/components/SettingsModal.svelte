@@ -7,9 +7,10 @@
     type Settings,
     recalculateHrZones,
     recalculatePowerZones,
-    rescaleRunPaceZones,
     recalculateSwimPaceZones,
   } from "../settings.js";
+  import { isRaceZone, raceTarget } from "../racePrediction.js";
+  import type { TrainingPlan } from "../../schema/training-plan.js";
   import GarminConnect from "./GarminConnect.svelte";
   import { getI18n, LOCALES, LOCALE_NAMES, type Locale } from "../i18n/index.js";
   import { THEMES, type Theme } from "../preferences.js";
@@ -18,16 +19,21 @@
 
   interface Props {
     settings: Settings;
+    plan: TrainingPlan;
+    /** The race prediction sets the threshold pace: it isn't the athlete's to type. */
+    formDriven: boolean;
     onClose: () => void;
     onChange: (settings: Settings) => void;
     onExportPlan: () => void;
     onGarminSynced: () => void;
   }
 
-  let { settings, onClose, onChange, onExportPlan, onGarminSynced }: Props = $props();
+  let { settings, plan, formDriven, onClose, onChange, onExportPlan, onGarminSynced }: Props =
+    $props();
 
   const i18n = getI18n();
   const m = $derived(i18n.m);
+  const target = $derived(raceTarget(plan));
 
   let activeTab = $state("general");
   // Use untrack to explicitly capture initial value (intentional local copy)
@@ -77,14 +83,6 @@
 
   function recalcPower() {
     localSettings.bike.powerZones = recalculatePowerZones(localSettings.bike.ftp);
-    save();
-  }
-
-  function recalcRunPace() {
-    localSettings.run.paceZones = rescaleRunPaceZones(
-      localSettings.run.paceZones,
-      localSettings.run.thresholdPace
-    );
     save();
   }
 
@@ -263,49 +261,58 @@
         {#if sport === "run"}
           <section>
             <h3 class="title-s">{m.settings.paceZones}</h3>
+            <p class="small muted">{target ? m.settings.pacesFollow : m.settings.pacesThreshold}</p>
             <div class="threshold">
-              <label class="field">
-                {m.settings.thresholdPace}
-                <input
-                  type="text"
-                  class="input num"
-                  bind:value={localSettings.run.thresholdPace}
-                  placeholder="4:30"
-                />
-              </label>
-              <button class="btn" onclick={recalcRunPace}>{m.settings.recalculate}</button>
+              {#if formDriven}
+                <p>
+                  {m.settings.thresholdPace}
+                  <strong class="num">{settings.run.thresholdPace}</strong>
+                </p>
+              {:else}
+                <label class="field">
+                  {m.settings.thresholdPace}
+                  <input
+                    type="text"
+                    class="input num"
+                    bind:value={localSettings.run.thresholdPace}
+                    onchange={save}
+                    placeholder="4:30"
+                  />
+                </label>
+              {/if}
             </div>
             <table class="zones">
               <thead
                 ><tr
                   ><th>{m.settings.zone}</th><th>{m.settings.name}</th><th
                     >{m.settings.pacePerKm}</th
-                  ></tr
+                  ><th>{m.settings.follows}</th></tr
                 ></thead
               >
               <tbody>
-                {#each localSettings.run.paceZones as zone, i (i)}
+                {#each settings.run.paceZones as zone, i (i)}
                   <tr>
                     <td><span class="zbadge z{Math.min(5, i + 1)}">{zone.zone}</span></td>
                     <td>{zone.name}</td>
+                    <td class="num">{zone.pace}</td>
                     <td
-                      ><input
-                        type="text"
-                        class="input num"
-                        aria-label="{zone.name}, {m.settings.pacePerKm}"
-                        bind:value={localSettings.run.paceZones[i].pace}
-                        onchange={save}
-                      /></td
+                      >{isRaceZone(zone.zone, target)
+                        ? m.settings.followsGoal
+                        : m.settings.followsForm}</td
                     >
                   </tr>
                 {/each}
               </tbody>
             </table>
-            {@render zoneHelp(
-              m.settings.howThreshold,
-              [],
-              [m.settings.thresholdRace, m.settings.thresholdTest]
-            )}
+            {#if formDriven}
+              {@render zoneHelp(m.settings.wrongPaces, [], [m.settings.wrongPacesTest])}
+            {:else}
+              {@render zoneHelp(
+                m.settings.howThreshold,
+                [],
+                [m.settings.thresholdRace, m.settings.thresholdTest]
+              )}
+            {/if}
           </section>
         {:else}
           <section>
