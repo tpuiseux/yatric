@@ -10,7 +10,7 @@
  * purpose: the athlete should be able to see why the number moved.
  */
 
-import type { TrainingPlan } from "../schema/training-plan.js";
+import type { IntensityTarget, TrainingPlan } from "../schema/training-plan.js";
 import type { ActivitySeries } from "./activityAnalysis.js";
 
 export interface RaceTarget {
@@ -90,6 +90,8 @@ export interface Prediction {
   estimates: Estimate[];
   /** The estimates `seconds` comes from; the others are shown for context. */
   used: Estimate["kind"][];
+  /** The best effort is a recent race Garmin's VO2max couldn't be checked against. */
+  raced?: boolean;
 }
 
 export interface RacePrediction {
@@ -382,8 +384,9 @@ export function thresholdPace(vdotValue: number): number {
  * athlete has shown they can do: a recent effort, or a VO2max calibrated on a
  * race. `possible` is the fastest it allows, and counts Garmin's raw VO2max.
  * Training paces belong between the two. Volume is left out: it costs time in
- * a marathon, not at threshold. `possible` is null without a VO2max, when the
- * best effort may be just an easy run and says nothing about losing form.
+ * a marathon, not at threshold. `possible` is null without a VO2max or a
+ * recent race: the best effort may then be just an easy run, and says nothing
+ * about losing form.
  */
 export function thresholdRange(prediction: Prediction): {
   proven: number | null;
@@ -395,16 +398,59 @@ export function thresholdRange(prediction: Prediction): {
       : e.kind === "vo2max"
         ? (e.calibration?.used ?? e.vo2max)
         : null;
-  const { estimates, used } = prediction;
+  const { estimates, used, raced } = prediction;
   const proven = estimates
     .filter((e) => e.kind === "effort" || (e.kind === "vo2max" && e.calibration))
     .map((e) => level(e)!);
   const best = estimates.find((e) => e.kind === used[0]);
-  const top = best && estimates.some((e) => e.kind === "vo2max") ? level(best) : null;
+  const top = best && (raced || estimates.some((e) => e.kind === "vo2max")) ? level(best) : null;
   return {
     proven: proven.length ? thresholdPace(Math.max(...proven)) : null,
     possible: top === null ? null : thresholdPace(Math.max(top, ...proven)),
   };
+}
+
+/** Whether the training paces follow the prediction (planMutations followForm)
+ * - else the threshold pace is the athlete's to enter. */
+export function formKnown(prediction: RacePrediction | null): boolean {
+  if (!prediction) return false;
+  const { proven, possible } = thresholdRange(prediction.current);
+  return proven !== null || possible !== null;
+}
+
+/** Zones at race pace follow the goal; without a goal, everything follows form. */
+export function isRaceZone(zone: string | number, target: RaceTarget | null): boolean {
+  if (!target?.goalSeconds) return false;
+  const code = String(zone);
+  return (
+    code === "RP" ||
+    ((code === "M" || code === "AM") && Math.abs(target.distanceMeters - MARATHON) < 500)
+  );
+}
+
+/** How far the threshold has moved a step's own pace bounds since they were
+ * set (garminConnect.ts resolveTarget). */
+export function thresholdDrift(plan: TrainingPlan, i: IntensityTarget): number {
+  const now = plan.zones?.run?.pace?.thresholdPaceSeconds;
+  return i.thresholdPaceSeconds && now ? now / i.thresholdPaceSeconds : 1;
+}
+
+/**
+ * Whether a step's pace follows the goal rather than form: it names a race
+ * zone, or no zone at all ("10K pace") and its own bounds are within 1% of
+ * race pace.
+ */
+export function followsGoal(plan: TrainingPlan, i: IntensityTarget): boolean {
+  const target = raceTarget(plan);
+  if (!target?.goalSeconds || i.unit !== "pace_zone") return false;
+  const code = i.description?.trim();
+  const zone = plan.zones?.run?.pace?.zones?.find(
+    (z) => String(z.zone) === code || z.name === code
+  );
+  if (zone) return isRaceZone(zone.zone, target);
+  if (!i.valueLow || !i.valueHigh) return false;
+  const middle = ((i.valueLow + i.valueHigh) / 2) * thresholdDrift(plan, i);
+  return Math.abs((middle * target.distanceMeters) / 1000 / target.goalSeconds - 1) <= 0.01;
 }
 
 /**
@@ -546,7 +592,7 @@ export function predictAt(
         (r.race && r.distanceMeters >= minEffort) ||
         r.efforts.some((e) => e.distanceMeters >= minEffort && isAllOut(e, target.lthr))
     );
-  return { date, ...combine(estimates, raced), estimates };
+  return { date, ...combine(estimates, raced), estimates, ...(raced && { raced }) };
 }
 
 /** The oldest reading in the `days` after `from`, and no later than `until`. */

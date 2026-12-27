@@ -392,6 +392,8 @@ export const fr: Messages = {
     },
     round: (n: number, of: number) => `répétition ${n} sur ${of}`,
     about: (time: string) => `environ ${time}`,
+    paceFromGoal: "suit ton objectif",
+    paceFromForm: "suit ta forme",
     profile: (minutes: number) => `Profil de la séance, ${minutes} minutes`,
     recorded: "Enregistré sur Garmin",
     howDidItGo: "Comment ça s'est passé ?",
@@ -499,6 +501,15 @@ export const fr: Messages = {
       "Ta FC moyenne sur les 20 dernières minutes est ta FC seuil.",
     ],
     lthrBikeNote: "La FC seuil à vélo est en général 5 à 10 bpm plus basse qu'en course.",
+    follows: "Suit",
+    followsGoal: "Objectif",
+    followsForm: "Forme",
+    pacesFollow:
+      "L'allure course suit ton objectif. Toutes les autres suivent ta forme, ensemble, avec l'allure seuil.",
+    pacesThreshold: "Toutes les allures suivent ton allure seuil.",
+    wrongPaces: "Tes allures ne te conviennent pas ?",
+    wrongPacesTest:
+      "Cours 10 km à fond, en course ou seul, puis coche « C'était une course » sur la sortie enregistrée. Tes allures s'ajustent alors, de 3 % par semaine au plus.",
     howThreshold: "Trouver ton allure seuil",
     thresholdRace:
       "Depuis une course : allure 5 km récente plus 15 à 20 s/km, ou allure 10 km plus 5 à 10 s/km.",

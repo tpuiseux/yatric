@@ -237,9 +237,8 @@ export function recalculatePowerZones(ftp: number): PowerZone[] {
  * Deliberately does NOT include Race Pace (RP) - per reference/zones.md,
  * that one tracks the goal race's distance (~Zone 5b for 5K down to ~Zone 3
  * for marathon), not a fixed offset from threshold, so there's no single
- * factor that's correct for every plan. Callers should merge this into the
- * existing zone list rather than replacing it outright, so RP (and any
- * other non-standard zone a plan might have) survives a recalculation.
+ * factor that's correct for every plan. Only for a
+ * plan with no run paces yet: existing zones are scaled (planMutations).
  */
 export function recalculateRunPaceZones(thresholdPace: string): PaceZone[] {
   const tSeconds = paceToSeconds(thresholdPace);
@@ -255,47 +254,6 @@ export function recalculateRunPaceZones(thresholdPace: string): PaceZone[] {
     name: z.name,
     pace: secondsToPace(Math.round(tSeconds * z.factor)),
   }));
-}
-
-/**
- * Applies a recalculateRunPaceZones result onto the current zone list:
- * recalculated zones replace their namesakes but keep those zones' plan
- * bounds (low/high/boundsPace, rescaled later by buildZonesFromSettings),
- * and zones the recalculation doesn't cover (Race Pace, or anything else a
- * plan defines) are kept as-is rather than dropped.
- */
-export function mergeRecalculatedRunPaceZones(
-  current: PaceZone[],
-  recalculated: PaceZone[]
-): PaceZone[] {
-  const currentByCode = new Map(current.map((z) => [String(z.zone), z]));
-  const recalculatedCodes = new Set(recalculated.map((z) => String(z.zone)));
-
-  const refreshed = recalculated.map((z) => {
-    const previous = currentByCode.get(String(z.zone));
-    if (!previous?.low || !previous.high || !previous.boundsPace) return z;
-    return { ...z, low: previous.low, high: previous.high, boundsPace: previous.boundsPace };
-  });
-  const preserved = current.filter((z) => !recalculatedCodes.has(String(z.zone)));
-  return [...refreshed, ...preserved];
-}
-
-/**
- * "Recalculate" for run paces: moves every zone by as much as the threshold
- * moved, keeping the spacing the plan was built with (the coach sets easy,
- * marathon and interval paces for this athlete, not from fixed factors), and
- * moving race-specific zones like AM/RP along with fitness too. The current
- * T zone holds the threshold the zones were set around; without one, falls
- * back to the generic factors.
- */
-export function rescaleRunPaceZones(current: PaceZone[], thresholdPace: string): PaceZone[] {
-  const t = current.find((z) => String(z.zone) === "T");
-  const from = t ? paceToSeconds(t.pace) : 0;
-  const to = paceToSeconds(thresholdPace);
-  if (!(from > 0) || !(to > 0)) {
-    return mergeRecalculatedRunPaceZones(current, recalculateRunPaceZones(thresholdPace));
-  }
-  return current.map((z) => ({ ...z, pace: scalePace(z.pace, to / from) }));
 }
 
 export function recalculateSwimPaceZones(css: string): PaceZone[] {

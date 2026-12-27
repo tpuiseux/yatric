@@ -395,6 +395,8 @@ export const en = {
     },
     round: (n: number, of: number) => `rep ${n} of ${of}`,
     about: (time: string) => `about ${time}`,
+    paceFromGoal: "follows your goal",
+    paceFromForm: "follows your fitness",
     profile: (minutes: number) => `Session profile, ${minutes} minutes`,
     recorded: "Recorded on Garmin",
     howDidItGo: "How did it go?",
@@ -505,6 +507,15 @@ export const en = {
       "Your average heart rate over the last 20 minutes is your LTHR.",
     ],
     lthrBikeNote: "Bike LTHR is usually 5 to 10 bpm lower than run.",
+    follows: "Follows",
+    followsGoal: "Goal",
+    followsForm: "Fitness",
+    pacesFollow:
+      "Race pace follows your goal. All the others follow your fitness, together, with the threshold pace.",
+    pacesThreshold: "All paces follow your threshold pace.",
+    wrongPaces: "Do your paces feel wrong?",
+    wrongPacesTest:
+      "Run 10K all out, in a race or alone, then tick “This was a race” on the recorded run. Your paces then adjust, by 3% a week at most.",
     howThreshold: "How to find your threshold pace",
     thresholdRace: "From a race: recent 5K pace plus 15 to 20 s/km, or 10K pace plus 5 to 10 s/km.",
     thresholdTest:
