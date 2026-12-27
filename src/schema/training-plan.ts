@@ -240,6 +240,9 @@ export interface PaceZones {
     low?: string; // slower bound, e.g. "5:55/km" - the Garmin export's target range
     high?: string; // faster bound
   }[];
+  /** The last time the paces followed the athlete's form (planMutations
+   * followForm): the day, and the threshold pace before and after, s/km. */
+  followed?: { date: string; from: number; to: number };
 }
 
 export interface AthleteZones {

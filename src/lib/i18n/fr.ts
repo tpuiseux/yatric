@@ -112,9 +112,12 @@ export const fr: Messages = {
     goalShort: (time: string) => `Objectif ${time}`,
     setGoal: "Fixer un objectif",
     editGoal: "Modifier le chrono visé",
+    aimFor: (time: string) => `Viser ${time}`,
     goalInput: "Chrono visé (h:mm:ss)",
     goalInvalid: "Saisis un temps comme 3:30:00.",
     goalAdapts: "Seule l'allure course suit l'objectif, les autres suivent ta forme.",
+    followed: (date: string, from: string, to: string) =>
+      `Allures ajustées à ta forme le ${date} : seuil ${from} → ${to}. Renvoie les séances déjà sur ta montre.`,
     faster: (gap: string, since: string) => `${gap} de mieux depuis le ${since}`,
     slower: (gap: string, since: string) => `${gap} de moins bien depuis le ${since}`,
     steady: (since: string) => `Stable depuis le ${since}`,

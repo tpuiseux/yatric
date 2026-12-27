@@ -370,6 +370,43 @@ export function danielsSeconds(vo2max: number, distanceMeters: number): number {
   return (fast + slow) / 2;
 }
 
+/** Daniels' threshold pace (s/km): the speed that costs 88% of a VDOT. */
+export function thresholdPace(vdotValue: number): number {
+  const cost = 4.6 + 0.88 * vdotValue;
+  const v = (-0.182258 + Math.sqrt(0.182258 ** 2 + 4 * 0.000104 * cost)) / (2 * 0.000104); // m/min
+  return 60_000 / v;
+}
+
+/**
+ * The threshold paces (s/km) the prediction supports. `proven` is what the
+ * athlete has shown they can do: a recent effort, or a VO2max calibrated on a
+ * race. `possible` is the fastest it allows, and counts Garmin's raw VO2max.
+ * Training paces belong between the two. Volume is left out: it costs time in
+ * a marathon, not at threshold. `possible` is null without a VO2max, when the
+ * best effort may be just an easy run and says nothing about losing form.
+ */
+export function thresholdRange(prediction: Prediction): {
+  proven: number | null;
+  possible: number | null;
+} {
+  const level = (e: Estimate): number | null =>
+    e.kind === "effort"
+      ? vdot(e.effort.distanceMeters, e.effort.seconds)
+      : e.kind === "vo2max"
+        ? (e.calibration?.used ?? e.vo2max)
+        : null;
+  const { estimates, used } = prediction;
+  const proven = estimates
+    .filter((e) => e.kind === "effort" || (e.kind === "vo2max" && e.calibration))
+    .map((e) => level(e)!);
+  const best = estimates.find((e) => e.kind === used[0]);
+  const top = best && estimates.some((e) => e.kind === "vo2max") ? level(best) : null;
+  return {
+    proven: proven.length ? thresholdPace(Math.max(...proven)) : null,
+    possible: top === null ? null : thresholdPace(Math.max(top, ...proven)),
+  };
+}
+
 /**
  * Speed held at the race heart rate: a straight line through the recent
  * kilometres' speed vs heart rate, read at that heart rate. With too little
@@ -604,6 +641,19 @@ export function combine(
     return { seconds: (level.seconds + volume.seconds) / 2, used: [level.kind, "volume"] };
   }
   return { seconds: level.seconds, used: [level.kind] };
+}
+
+/**
+ * A goal worth offering when the prediction beats the current one by 1% or
+ * more: the predicted time rounded up, to the minute from a half marathon,
+ * to 10 s below. Null otherwise - behind the goal, there's still training to
+ * do, and the athlete can lower it themselves.
+ */
+export function suggestedGoal(target: RaceTarget, seconds: number | null): number | null {
+  if (seconds === null || target.goalSeconds === null) return null;
+  const step = target.distanceMeters >= 21000 ? 60 : 10;
+  const goal = Math.ceil(seconds / step) * step;
+  return goal <= target.goalSeconds * 0.99 ? goal : null;
 }
 
 /**
