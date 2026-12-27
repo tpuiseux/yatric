@@ -18,7 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
     `SELECT id, event, event_date, updated_at,
        CASE WHEN json_valid(data) THEN json_extract(data, '$.meta.planStartDate') END AS start_date,
        CASE WHEN json_valid(data) THEN json_extract(data, '$.meta.totalWeeks') END AS total_weeks
-     FROM plans WHERE user_id = ? ORDER BY event_date`,
+     FROM plans WHERE user_id = ? ORDER BY event_date < date('now'), event_date`,
     [locals.user!.id]
   );
 
