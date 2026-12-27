@@ -92,6 +92,7 @@
   <div class="head">
     <h1 class="title-l">{m.home.title}</h1>
     <div class="actions">
+      <a class="btn" href="{base}/routes">{m.nav.routes}</a>
       <button class="btn" onclick={() => fileInput?.click()} disabled={importing}>
         {importing ? m.home.importing : m.home.import}
       </button>
@@ -203,6 +204,7 @@
   }
   .actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
   ul {

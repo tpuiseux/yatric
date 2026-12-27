@@ -70,6 +70,7 @@ export const en = {
     recovery: "Recovery",
     coach: "Coach",
     settings: "Settings",
+    routes: "Routes",
     sections: "Plan sections",
     logOut: "Log out",
   },
@@ -795,6 +796,32 @@ export const en = {
     open: "Open it",
     weekShort: (n: number) => `Week ${n}`,
     hours: (h: string) => `${h} h`,
+  },
+
+  routes: {
+    title: "Plan a route",
+    intro:
+      "Draw your route on gpx.studio, a free map editor, with the Strava heatmap showing where people really run. It opens in a new tab.",
+    open: "Open the map",
+    compatibility: "Works only on a computer, in the Chrome and Firefox browsers.",
+    drawTitle: "Draw",
+    drawText:
+      "On the map, open the layers menu and tick a Strava Heatmap layer. Choose the Run/hike activity, then click along the brightest trails. The route follows the paths between your clicks.",
+    exportTitle: "Export",
+    exportText:
+      "File, then Export, downloads your route as a GPX file. For a Garmin watch, import that file into your Garmin Connect courses, then send the course to the watch.",
+    garminCourses: "Garmin Connect courses",
+    firstTimeTitle: "First time here?",
+    firstTimeText:
+      "The heatmap comes from the free Strava Heatmap extension. You turn it on once, with a free Strava account.",
+    firstTimeSteps: [
+      "Install the extension for your browser, with one of the buttons below.",
+      "Open the map, then click the extension's grey icon at the top right of the browser. If you don't see it, it's in the Extensions menu, the puzzle piece icon.",
+      "Log in to Strava in the tab that opens. It closes by itself, you're back on the map and the icon turns to colour.",
+      "In the map's layers menu, tick a Strava Heatmap layer.",
+    ],
+    firstTimeExpired:
+      "If the map later shows “Log in to Strava”, your login has expired: click the extension's icon again.",
   },
 
   error: {

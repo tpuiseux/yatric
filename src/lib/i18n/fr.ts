@@ -66,6 +66,7 @@ export const fr: Messages = {
     recovery: "Récupération",
     coach: "Coach",
     settings: "Réglages",
+    routes: "Itinéraires",
     sections: "Sections du plan",
     logOut: "Se déconnecter",
   },
@@ -799,6 +800,32 @@ export const fr: Messages = {
     open: "L'ouvrir",
     weekShort: (n: number) => `Semaine ${n}`,
     hours: (h: string) => `${h} h`,
+  },
+
+  routes: {
+    title: "Planifier un itinéraire",
+    intro:
+      "Trace ton itinéraire sur gpx.studio, un éditeur de cartes gratuit, avec la heatmap Strava qui montre où les gens courent vraiment. Il s'ouvre dans un nouvel onglet.",
+    open: "Ouvrir la carte",
+    compatibility: "Compatible uniquement sur ordinateur, avec les navigateurs Chrome et Firefox.",
+    drawTitle: "Tracer",
+    drawText:
+      "Sur la carte, ouvre le menu des couches et coche une couche Strava Heatmap. Choisis l'activité Course à pied/randonnée, puis clique le long des traces les plus vives. L'itinéraire suit les chemins entre tes clics.",
+    exportTitle: "Exporter",
+    exportText:
+      "Fichier, puis Exporter, télécharge ton itinéraire en GPX. Pour une montre Garmin, importe ce fichier dans tes parcours Garmin Connect, puis envoie le parcours à la montre.",
+    garminCourses: "Parcours Garmin Connect",
+    firstTimeTitle: "Première connexion ?",
+    firstTimeText:
+      "La heatmap s'affiche grâce à l'extension gratuite Strava Heatmap. À activer une seule fois, avec un compte Strava gratuit.",
+    firstTimeSteps: [
+      "Installe l'extension pour ton navigateur, avec un des boutons ci-dessous.",
+      "Ouvre la carte, puis clique sur l'icône grise de l'extension, en haut à droite du navigateur. Si tu ne la vois pas, elle est dans le menu Extensions, l'icône en forme de pièce de puzzle.",
+      "Connecte-toi à Strava dans l'onglet qui s'ouvre. Il se ferme tout seul, tu reviens sur la carte et l'icône passe en couleur.",
+      "Dans le menu des couches de la carte, coche une couche Strava Heatmap.",
+    ],
+    firstTimeExpired:
+      "Si la carte affiche plus tard « Log in to Strava », ta connexion a expiré : clique à nouveau sur l'icône de l'extension.",
   },
 
   error: {
