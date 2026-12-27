@@ -90,6 +90,16 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={COACH_ICON} /></svg>
       {m.nav.coach}
     </button>
+    <a
+      class="btn btn-ghost btn-icon"
+      href="{base}/routes"
+      aria-label={m.nav.routes}
+      title={m.nav.routes}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"
+        ><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" /></svg
+      >
+    </a>
     <button class="btn btn-ghost btn-icon" aria-label={m.nav.settings} onclick={onSettings}>
       <svg viewBox="0 0 24 24" aria-hidden="true"
         ><circle cx="12" cy="12" r="3" /><path

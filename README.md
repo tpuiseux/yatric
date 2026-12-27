@@ -21,6 +21,7 @@ An endurance training app with an AI coach. Tell it about your race and your run
 - **Load and recovery**: acute:chronic workload ratio, HRV, sleep, readiness and resting heart rate, with warnings when they drift.
 - **Race prediction** that moves with your training (Riegel, Daniels VDOT, Tanda, speed at race heart rate).
 - **Garmin Connect**: structured workouts sent to your watch, with paces that follow your zones when they change; activities and recovery synced back.
+- **Routes**: opens the [gpx.studio](https://gpx.studio) map editor to plan a route and export it as GPX, and explains how to show the Strava heatmap on it with a [browser extension](https://github.com/julcnx/strava-heatmap-extension).
 - **Exports**: calendar (.ics), Zwift (.zwo), Garmin (.fit), TrainerRoad/ERG (.mrc).
 - **In French or English**, dark or light, on a computer or a phone, where it installs on the home screen.
 
